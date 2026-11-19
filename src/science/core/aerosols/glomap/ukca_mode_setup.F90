@@ -3055,7 +3055,7 @@ END DO
 
 ! number of dissociating ions in soluble components
 glomap_variables_local%no_ions(1:ncp) = 0.0
-glomap_variables_local%no_ions(1:10)=[3.0,0.0,0.0,2.0,0.0,0.0,0.0,0.0,0.0]
+glomap_variables_local%no_ions(1:10)=[3.0,0.0,0.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0]
 
 ! Fractions of primary BC/POM emissions to go to each mode at emission
 ! (emit into insoluble Aitken for this setup).
