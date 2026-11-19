@@ -435,7 +435,11 @@ INTEGER, PARAMETER :: item_component_cmip6(nmodes,ncp_max) =                   &
   ! Microplastics
   -1,                    stashcode_mp_ait_sol,  stashcode_mp_acc_sol,          &
   stashcode_mp_cor_sol,  stashcode_mp_ait_insol,stashcode_mp_acc_insol,        &
-  stashcode_mp_cor_insol,stashcode_mp_sup_insol                                &
+  stashcode_mp_cor_insol,stashcode_mp_sup_insol,                               &
+! Particle X dark
+  -1, -1, -1, -1, -1, -1, -1, -1,                                             &
+! Particle X light
+  -1, -1, -1, -1, -1, -1, -1, -1                                              &
   ], [nmodes, ncp_max])
 
 ! Table to locate STASH item numbers for mode and component loads
@@ -491,7 +495,10 @@ INTEGER, PARAMETER :: item_load_cmip6(nmodes,ncp_max) =                        &
   -1,                          stashcode_mp_ait_sol_load,                      &
   stashcode_mp_acc_sol_load,   stashcode_mp_cor_sol_load,                      &
   stashcode_mp_ait_insol_load, stashcode_mp_acc_insol_load,                    &
-  stashcode_mp_cor_insol_load, stashcode_mp_sup_insol_load                     &
+  stashcode_mp_cor_insol_load, stashcode_mp_sup_insol_load,                    &
+! Particle X dark and light (prognostic MMR diagnostics are in section 34)
+  -1, -1, -1, -1, -1, -1, -1, -1,                                             &
+  -1, -1, -1, -1, -1, -1, -1, -1                                              &
   ], [nmodes, ncp_max])
 
 ! Table to locate STASH item numbers for aerosol water density
@@ -521,6 +528,7 @@ INTEGER, PARAMETER :: item_aerosol_load_cmip6(ncp_max+1) = [                   &
   stashcode_du_total_load,  -1,                                                &
   stashcode_no3_total_load, stashcode_nh4_total_load,                          &
   stashcode_nn_total_load, stashcode_mp_total_load,                            &
+  -1, -1,                                                                      &
   stashcode_h2o_total_load  ]
 
 INTEGER :: n_soluble      ! No of soluble modes

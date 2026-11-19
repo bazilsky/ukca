@@ -102,7 +102,7 @@ CASE ('N2O       ', 'no_N2O    ')
   get_molmass = m_n2o
 
 CASE ('BC_fossil ', 'BC_biofuel', 'BC_biomass',                                &
-      'OM_fossil ', 'OM_biofuel', 'OM_biomass')
+      'OM_fossil ', 'OM_biofuel', 'OM_biomass', 'X_dark    ')
   get_molmass = m_c
 
 CASE ('MP_frgmnts', 'MP_fibres ') !microplastics

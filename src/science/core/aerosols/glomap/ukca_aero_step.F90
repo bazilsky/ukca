@@ -291,7 +291,8 @@ USE ukca_conden_mod,                         ONLY:                             &
     ukca_conden
 
 USE ukca_config_specification_mod,           ONLY:                             &
-    glomap_variables
+    glomap_variables,                                                          &
+    glomap_config
 
 USE ukca_ddepaer_mod,                        ONLY:                             &
     ukca_ddepaer
@@ -313,6 +314,9 @@ USE ukca_mode_setup,                         ONLY:                             &
     nmodes_sol,                                                                &
     nmodes_ins,                                                                &
     cp_su
+
+USE ukca_particle_x_bleach_mod,              ONLY:                             &
+    ukca_particle_x_bleach
 
 USE ukca_rainout_mod,                        ONLY:                             &
     ukca_rainout
@@ -1204,6 +1208,19 @@ DO imts=1,nmts
   END IF ! if ICHEM = 1
   !
 END DO ! end loop over NMTS
+
+! Convert absorbing Particle X material to its bleached state once per full
+! aerosol timestep, after all microphysics substeps. Both components have equal
+! molar mass and density, so total modal mass and modal number are unchanged.
+CALL ukca_particle_x_bleach( md, glomap_variables%component, dtc,              &
+     glomap_config%particle_x_bleach_lifetime )
+
+! Refresh component partial volumes exported to RADAER after bleaching.
+CALL ukca_calc_drydiam( nbox, glomap_variables,                                &
+                        nd, md, mdt, drydp, dvol )
+CALL ukca_volume_mode(glomap_variables,nbox, nd,md,mdt,                        &
+                      RH_clr,dvol,drydp,t,pmid,s,                              &
+                      mdwat,wvol,wetdp,rhopar,pvol,pvol_wat)
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 RETURN

@@ -481,6 +481,7 @@ TYPE :: glomap_config_spec_type
   LOGICAL :: l_no3_prod_in_aero_step   ! True for nitrate emissions in MODE
   LOGICAL :: l_ukca_mp_fragment        ! True for mp fragment emissions
   LOGICAL :: l_ukca_mp_fibre           ! True for mp fibre emissions
+  REAL :: particle_x_bleach_lifetime   ! X_dark e-folding lifetime (s)
   REAL :: hno3_uptake_coeff            ! HNO3 uptake coefficient for nitrate
   REAL :: sea_salt_ems_scaling         ! Sea salt emission scaling factor
   REAL :: marine_pom_ems_scaling       ! Marine POM emission scaling factor
@@ -584,6 +585,7 @@ INTEGER, PARAMETER :: i_sussbcocntnh_5mode_7cpt = 10
 INTEGER, PARAMETER :: i_solinsol_6mode          = 11
 INTEGER, PARAMETER :: i_sussbcocduntnh_8mode_8cpt = 12
 INTEGER, PARAMETER :: i_sussbcocdump_8mode      = 13
+INTEGER, PARAMETER :: i_sussbcocdumpx_8mode     = 14
 
 ! Option codes for 'i_ageair_reset_method', controlling how the near-surface
 ! values of the age-of-air tracer are reset to zero
@@ -1025,6 +1027,7 @@ glomap_config%marine_pom_ems_scaling = rmdi
 glomap_config%i_primss_method = imdi
 glomap_config%l_ukca_mp_fragment = .FALSE.
 glomap_config%l_ukca_mp_fibre = .FALSE.
+glomap_config%particle_x_bleach_lifetime = 86400.0
 
 ! -- GLOMAP feedback configuration options --
 glomap_config%l_ukca_radaer = .FALSE.
@@ -1119,6 +1122,7 @@ SUBROUTINE ukca_get_config(                                                    &
    hno3_uptake_coeff,                                                          &
    sigwmin,                                                                    &
    sigma_updraught_scaling,                                                    &
+   particle_x_bleach_lifetime,                                                 &
    l_cal360,                                                                   &
    l_ukca_chem_aero,                                                           &
    l_ukca_mode,                                                                &
@@ -1316,6 +1320,7 @@ REAL, OPTIONAL, INTENT(OUT) :: mode_incld_so2_rfrac
 REAL, OPTIONAL, INTENT(OUT) :: biom_aer_ems_scaling
 REAL, OPTIONAL, INTENT(OUT) :: sigwmin
 REAL, OPTIONAL, INTENT(OUT) :: sigma_updraught_scaling
+REAL, OPTIONAL, INTENT(OUT) :: particle_x_bleach_lifetime
 REAL, OPTIONAL, INTENT(OUT) :: ph_fit_coeff_a
 REAL, OPTIONAL, INTENT(OUT) :: ph_fit_coeff_b
 REAL, OPTIONAL, INTENT(OUT) :: ph_fit_intercept
@@ -1793,6 +1798,8 @@ IF (PRESENT(i_ukca_nwbins)) i_ukca_nwbins = glomap_config%i_ukca_nwbins
 IF (PRESENT(sigwmin)) sigwmin = glomap_config%sigwmin
 IF (PRESENT(sigma_updraught_scaling))                                          &
   sigma_updraught_scaling = glomap_config%sigma_updraught_scaling
+IF (PRESENT(particle_x_bleach_lifetime))                                       &
+  particle_x_bleach_lifetime = glomap_config%particle_x_bleach_lifetime
 IF (PRESENT(l_ntpreq_n_activ_sum))                                             &
   l_ntpreq_n_activ_sum = glomap_config%l_ntpreq_n_activ_sum
 IF (PRESENT(l_ntpreq_dryd_nuc_sol))                                            &

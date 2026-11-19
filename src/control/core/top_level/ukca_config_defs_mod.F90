@@ -55,6 +55,7 @@ CHARACTER(LEN=10), ALLOCATABLE, SAVE :: em_chem_spec(:)
 
 ! Names of microplastics species
 CHARACTER(LEN=10), SAVE :: microplastic_spec(2)
+CHARACTER(LEN=10), PARAMETER :: particle_x_spec = 'X_dark'
 
 ! Lower BCs for stratospheric species
 CHARACTER(LEN=10), SAVE :: lbc_spec(n_boundary_vals)  ! species names
@@ -147,6 +148,9 @@ ELSE IF (ukca_config%l_ukca_tropisop .AND. ukca_config%l_ukca_achem) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     n_chem_emissions = n_chem_emissions + 2
   END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    n_chem_emissions = n_chem_emissions + 1
+  END IF
 
   ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
   nr_therm       = 113
@@ -165,6 +169,9 @@ ELSE IF (ukca_config%l_ukca_tropisop .AND. ukca_config%l_ukca_achem) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     em_chem_spec(24) = microplastic_spec(1)
     em_chem_spec(25) = microplastic_spec(2)
+  END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    em_chem_spec(24) = particle_x_spec
   END IF
 
 ELSE IF (ukca_config%l_ukca_tropisop .AND. .NOT. ukca_config%l_ukca_achem) THEN
@@ -199,6 +206,9 @@ ELSE IF (ukca_config%l_ukca_aerchem) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     n_chem_emissions = n_chem_emissions + 2
   END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    n_chem_emissions = n_chem_emissions + 1
+  END IF
 
   ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
   em_chem_spec(1:22) =                                                         &
@@ -213,6 +223,9 @@ ELSE IF (ukca_config%l_ukca_aerchem) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     em_chem_spec(23) = microplastic_spec(1)
     em_chem_spec(24) = microplastic_spec(2)
+  END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    em_chem_spec(23) = particle_x_spec
   END IF
 
 ELSE IF (ukca_config%l_ukca_raq) THEN
@@ -254,6 +267,9 @@ ELSE IF (ukca_config%l_ukca_raqaero) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     n_chem_emissions = n_chem_emissions + 2
   END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    n_chem_emissions = n_chem_emissions + 1
+  END IF
 
   ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
   em_chem_spec(1:21) =                                                         &
@@ -278,6 +294,9 @@ ELSE IF (ukca_config%l_ukca_raqaero) THEN
     em_chem_spec(28) = microplastic_spec(1)
     em_chem_spec(29) = microplastic_spec(2)
   END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    em_chem_spec(28) = particle_x_spec
+  END IF
 
 ELSE IF (ukca_config%l_ukca_offline_be) THEN
 
@@ -291,6 +310,9 @@ ELSE IF (ukca_config%l_ukca_offline_be) THEN
   ! add extra allocation for microplastics
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     n_chem_emissions = n_chem_emissions + 2
+  END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    n_chem_emissions = n_chem_emissions + 1
   END IF
 
   ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
@@ -308,6 +330,9 @@ ELSE IF (ukca_config%l_ukca_offline_be) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     em_chem_spec(12) = microplastic_spec(1)
     em_chem_spec(13) = microplastic_spec(2)
+  END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    em_chem_spec(12) = particle_x_spec
   END IF
 
 ELSE IF (ukca_config%l_ukca_strat .OR. ukca_config%l_ukca_strattrop .OR.       &
@@ -374,6 +399,9 @@ ELSE IF (ukca_config%l_ukca_strat .OR. ukca_config%l_ukca_strattrop .OR.       &
       IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
         n_chem_emissions = n_chem_emissions + 2
       END IF
+      IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+        n_chem_emissions = n_chem_emissions + 1
+      END IF
 
       ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
       em_chem_spec(1:23) =                                                     &
@@ -401,6 +429,9 @@ ELSE IF (ukca_config%l_ukca_strat .OR. ukca_config%l_ukca_strattrop .OR.       &
       IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
         em_chem_spec(24) = microplastic_spec(1)
         em_chem_spec(25) = microplastic_spec(2)
+      END IF
+      IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+        em_chem_spec(24) = particle_x_spec
       END IF
 
     END IF
@@ -430,6 +461,9 @@ ELSE IF (ukca_config%l_ukca_offline) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     n_chem_emissions = n_chem_emissions + 2
   END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    n_chem_emissions = n_chem_emissions + 1
+  END IF
 
   ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
   nr_therm       = 11      ! ratb + ratt, unused ?
@@ -446,6 +480,9 @@ ELSE IF (ukca_config%l_ukca_offline) THEN
   IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
     em_chem_spec(12) = microplastic_spec(1)
     em_chem_spec(13) = microplastic_spec(2)
+  END IF
+  IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+    em_chem_spec(12) = particle_x_spec
   END IF
 
   ! CRI-Strat and CRI-Strat 2 chemistry
@@ -501,6 +538,9 @@ ELSE IF (ukca_config%l_ukca_cristrat) THEN
     IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
       n_chem_emissions = n_chem_emissions + 2
     END IF
+    IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+      n_chem_emissions = n_chem_emissions + 1
+    END IF
 
     ALLOCATE(em_chem_spec(n_chem_emissions+n_3d_emissions))
     em_chem_spec(1:38) =                                                       &
@@ -519,6 +559,9 @@ ELSE IF (ukca_config%l_ukca_cristrat) THEN
     IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 13) THEN
       em_chem_spec(39) = microplastic_spec(1)
       em_chem_spec(40) = microplastic_spec(2)
+    END IF
+    IF (ukca_config%l_ukca_mode .AND. glomap_config%i_mode_setup == 14) THEN
+      em_chem_spec(39) = particle_x_spec
     END IF
 
   END IF

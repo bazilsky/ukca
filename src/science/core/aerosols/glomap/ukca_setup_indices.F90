@@ -7309,4 +7309,17 @@ nmasagedsointr84= 0 ! secondary organic in OC cpt in this setup
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 RETURN
 END SUBROUTINE ukca_indices_sussbcocdump_8mode
+
+SUBROUTINE ukca_indices_sussbcocdumpx_8mode
+
+IMPLICIT NONE
+
+! Particle X uses the microplastic eight-mode budget layout. The fourteen
+! additional dark/light mass tracers are prognostic, while process-specific
+! Particle X budgets are supplied by the dedicated bleaching diagnostic.
+CALL ukca_indices_sussbcocdump_8mode
+ntraer = 47
+
+END SUBROUTINE ukca_indices_sussbcocdumpx_8mode
+
 END MODULE ukca_setup_indices

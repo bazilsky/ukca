@@ -196,7 +196,15 @@ USE ukca_fieldname_mod, ONLY: maxlen_fieldname, is_mode_ntp,                   &
   fldname_pvol_nn_acc_sol,                                                     &
   fldname_pvol_nn_cor_sol,                                                     &
   fldname_pvol_mp_sup_insol,                                                   &
-  fldname_pvol_du_sup_insol
+  fldname_pvol_du_sup_insol,                                                   &
+  fldname_pvol_xd_ait_sol, fldname_pvol_xd_acc_sol,                           &
+  fldname_pvol_xd_cor_sol, fldname_pvol_xd_ait_insol,                         &
+  fldname_pvol_xd_acc_insol, fldname_pvol_xd_cor_insol,                       &
+  fldname_pvol_xd_sup_insol,                                                   &
+  fldname_pvol_xl_ait_sol, fldname_pvol_xl_acc_sol,                           &
+  fldname_pvol_xl_cor_sol, fldname_pvol_xl_ait_insol,                         &
+  fldname_pvol_xl_acc_insol, fldname_pvol_xl_cor_insol,                       &
+  fldname_pvol_xl_sup_insol
 
 IMPLICIT NONE
 
@@ -584,6 +592,20 @@ CALL add_ntp_item(varname=fldname_pvol_du_cor_insol)
 CALL add_ntp_item(varname=fldname_pvol_mp_cor_insol)
 CALL add_ntp_item(varname=fldname_pvol_mp_sup_insol)
 CALL add_ntp_item(varname=fldname_pvol_du_sup_insol)
+CALL add_ntp_item(varname=fldname_pvol_xd_ait_sol)
+CALL add_ntp_item(varname=fldname_pvol_xd_acc_sol)
+CALL add_ntp_item(varname=fldname_pvol_xd_cor_sol)
+CALL add_ntp_item(varname=fldname_pvol_xd_ait_insol)
+CALL add_ntp_item(varname=fldname_pvol_xd_acc_insol)
+CALL add_ntp_item(varname=fldname_pvol_xd_cor_insol)
+CALL add_ntp_item(varname=fldname_pvol_xd_sup_insol)
+CALL add_ntp_item(varname=fldname_pvol_xl_ait_sol)
+CALL add_ntp_item(varname=fldname_pvol_xl_acc_sol)
+CALL add_ntp_item(varname=fldname_pvol_xl_cor_sol)
+CALL add_ntp_item(varname=fldname_pvol_xl_ait_insol)
+CALL add_ntp_item(varname=fldname_pvol_xl_acc_insol)
+CALL add_ntp_item(varname=fldname_pvol_xl_cor_insol)
+CALL add_ntp_item(varname=fldname_pvol_xl_sup_insol)
 
 ! Finally, check metadata for all entries is set
 IF (ANY(all_ntp(:)%varname == uninitialised_name)) THEN
@@ -684,7 +706,7 @@ USE ukca_mode_setup,       ONLY: mode_nuc_sol, mode_ait_sol, mode_acc_sol,     &
                                  mode_cor_sol, mode_ait_insol, mode_acc_insol, &
                                  mode_cor_insol, mode_sup_insol, cp_su, cp_bc, &
                                  cp_oc, cp_cl, cp_no3, cp_du, cp_so, cp_nh4,   &
-                                 cp_nn, cp_mp
+                                 cp_nn, cp_mp, cp_x_dark, cp_x_light
 
 IMPLICIT NONE
 
@@ -877,6 +899,48 @@ IF (is_mode_ntp(varname)) THEN
                 glomap_config%l_ukca_radaer
     CASE (fldname_pvol_du_sup_insol)        ! sup-insol dust
       ntp_req = component(mode_sup_insol,cp_du) .AND.                          &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_ait_sol)
+      ntp_req = component(mode_ait_sol,cp_x_dark) .AND.                        &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_acc_sol)
+      ntp_req = component(mode_acc_sol,cp_x_dark) .AND.                        &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_cor_sol)
+      ntp_req = component(mode_cor_sol,cp_x_dark) .AND.                        &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_ait_insol)
+      ntp_req = component(mode_ait_insol,cp_x_dark) .AND.                      &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_acc_insol)
+      ntp_req = component(mode_acc_insol,cp_x_dark) .AND.                      &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_cor_insol)
+      ntp_req = component(mode_cor_insol,cp_x_dark) .AND.                      &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xd_sup_insol)
+      ntp_req = component(mode_sup_insol,cp_x_dark) .AND.                      &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_ait_sol)
+      ntp_req = component(mode_ait_sol,cp_x_light) .AND.                       &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_acc_sol)
+      ntp_req = component(mode_acc_sol,cp_x_light) .AND.                       &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_cor_sol)
+      ntp_req = component(mode_cor_sol,cp_x_light) .AND.                       &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_ait_insol)
+      ntp_req = component(mode_ait_insol,cp_x_light) .AND.                     &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_acc_insol)
+      ntp_req = component(mode_acc_insol,cp_x_light) .AND.                     &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_cor_insol)
+      ntp_req = component(mode_cor_insol,cp_x_light) .AND.                     &
+                glomap_config%l_ukca_radaer
+    CASE (fldname_pvol_xl_sup_insol)
+      ntp_req = component(mode_sup_insol,cp_x_light) .AND.                     &
                 glomap_config%l_ukca_radaer
 
       ! In hybrid model it's possible to run ACTIVATE only in senior
