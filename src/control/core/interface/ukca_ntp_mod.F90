@@ -223,7 +223,7 @@ PUBLIC ntp_init, ukca_get_ntp_varlist, ntp_copy_in_1d, ntp_copy_in_3d,         &
 ! The size of the all_ntp array is defined here.
 ! If adding or removing entries remember to change
 ! the size of dim_ntp
-INTEGER, PARAMETER, PUBLIC :: dim_ntp = 137
+INTEGER, PARAMETER, PUBLIC :: dim_ntp = 151
 
 ! Type used to hold all information for each non-transported prognostic.
 ! data_3d, l_required, name
