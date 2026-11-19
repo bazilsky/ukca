@@ -435,7 +435,11 @@ INTEGER, PARAMETER :: item_component_cmip6(nmodes,ncp_max) =                   &
   ! Microplastics
   -1,                    stashcode_mp_ait_sol,  stashcode_mp_acc_sol,          &
   stashcode_mp_cor_sol,  stashcode_mp_ait_insol,stashcode_mp_acc_insol,        &
-  stashcode_mp_cor_insol,stashcode_mp_sup_insol                                &
+  stashcode_mp_cor_insol,stashcode_mp_sup_insol,                               &
+! Particle X dark
+  -1, -1, -1, -1, -1, -1, -1, -1,                                             &
+! Particle X light
+  -1, -1, -1, -1, -1, -1, -1, -1                                              &
   ], [nmodes, ncp_max])
 
 ! Table to locate STASH item numbers for mode and component loads
@@ -491,7 +495,10 @@ INTEGER, PARAMETER :: item_load_cmip6(nmodes,ncp_max) =                        &
   -1,                          stashcode_mp_ait_sol_load,                      &
   stashcode_mp_acc_sol_load,   stashcode_mp_cor_sol_load,                      &
   stashcode_mp_ait_insol_load, stashcode_mp_acc_insol_load,                    &
-  stashcode_mp_cor_insol_load, stashcode_mp_sup_insol_load                     &
+  stashcode_mp_cor_insol_load, stashcode_mp_sup_insol_load,                    &
+! Particle X dark and light (prognostic MMR diagnostics are in section 34)
+  -1, -1, -1, -1, -1, -1, -1, -1,                                             &
+  -1, -1, -1, -1, -1, -1, -1, -1                                              &
   ], [nmodes, ncp_max])
 
 ! Table to locate STASH item numbers for aerosol water density
@@ -521,6 +528,7 @@ INTEGER, PARAMETER :: item_aerosol_load_cmip6(ncp_max+1) = [                   &
   stashcode_du_total_load,  -1,                                                &
   stashcode_no3_total_load, stashcode_nh4_total_load,                          &
   stashcode_nn_total_load, stashcode_mp_total_load,                            &
+  -1, -1,                                                                      &
   stashcode_h2o_total_load  ]
 
 INTEGER :: n_soluble      ! No of soluble modes
@@ -632,14 +640,8 @@ DO imode=1,nmodes
       IF (component(imode,icp)) THEN
         item = item_load_cmip6(imode,icp)   ! find correct stash item no.
         item = item - tsection
-        IF (item < 0) THEN
-          icode = 11
-          cmessage = ' No valid item number identified for this mode'//        &
-                     ' and component'
-          WRITE(umMessage,'(A70,2I6)') cmessage,imode,icp
-          CALL umPrint(umMessage,src=RoutineName)
-          CALL ereport(RoutineName,icode,cmessage)
-        END IF
+        ! Unused table slots (Particle X, SO, ...) have item_load_cmip6 = -1.
+        IF (item < 0) CYCLE
         IF (sf(item,section)) THEN
           DO k = 1,model_levels
             aerosol_component_load(:,:,imode,icp) =                            &
@@ -705,13 +707,8 @@ DO icp=1,ncp
   IF (ANY(component(:,icp))) THEN
     item = item_aerosol_load_cmip6(icp)
     item = item - tsection
-    IF (item < 0) THEN
-      icode = 13
-      cmessage = ' No valid item number identified for this component'
-      WRITE(umMessage,'(A70,I6)') cmessage,icp
-      CALL umPrint(umMessage,src=RoutineName)
-      CALL ereport(RoutineName,icode,cmessage)
-    END IF
+    ! Unused table slots (Particle X, SO, ...) have no total-load STASH.
+    IF (item < 0) CYCLE
     IF (sf(item,section)) THEN
       CALL copydiag(stashwork38(si(item,section,im_index):                     &
            si_last(item,section,im_index)),                                    &
@@ -750,14 +747,8 @@ DO imode=1,nmodes
       IF (component(imode,icp)) THEN
         item = item_component_cmip6(imode,icp)   ! find correct stash item no.
         item = item - tsection
-        IF (item < 0) THEN
-          icode = 15
-          cmessage = ' No valid item number identified for this mode'//        &
-                     ' and component'
-          WRITE(umMessage,'(A70,2I6)') cmessage,imode,icp
-          CALL umPrint(umMessage,src=RoutineName)
-          CALL ereport(RoutineName,icode,cmessage)
-        END IF
+        ! Unused table slots (Particle X, SO, ...) have item_component_cmip6 = -1.
+        IF (item < 0) CYCLE
 
         IF (sf(item,section)) THEN
           CALL copydiag_3d(stashwork38(si(item,section,im_index):              &

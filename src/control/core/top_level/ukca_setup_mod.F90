@@ -128,6 +128,7 @@ SUBROUTINE ukca_setup(error_code,                                              &
                       ph_fit_intercept,                                        &
                       sigwmin,                                                 &
                       sigma_updraught_scaling,                                 &
+                      particle_x_bleach_lifetime,                              &
                       const_rmol,                                              &
                       const_tfs,                                               &
                       const_rho_water,                                         &
@@ -459,6 +460,7 @@ REAL, OPTIONAL, INTENT(IN) :: ph_fit_intercept
 REAL, OPTIONAL, INTENT(IN) :: sigwmin
 REAL, OPTIONAL, INTENT(IN) :: hno3_uptake_coeff
 REAL, OPTIONAL, INTENT(IN) :: sigma_updraught_scaling
+REAL, OPTIONAL, INTENT(IN) :: particle_x_bleach_lifetime
 REAL, OPTIONAL, INTENT(IN) :: const_rmol
 REAL, OPTIONAL, INTENT(IN) :: const_tfs
 REAL, OPTIONAL, INTENT(IN) :: const_rho_water
@@ -1291,6 +1293,8 @@ IF (ukca_config%l_ukca_mode) THEN
     IF (PRESENT(ukca_mode_seg_size))                                           &
       glomap_config%ukca_mode_seg_size = ukca_mode_seg_size
     IF (PRESENT(i_mode_setup)) glomap_config%i_mode_setup = i_mode_setup
+    IF (PRESENT(particle_x_bleach_lifetime))                                   &
+      glomap_config%particle_x_bleach_lifetime = particle_x_bleach_lifetime
     IF (PRESENT(l_mode_bhn_on)) glomap_config%l_mode_bhn_on = l_mode_bhn_on
     IF (PRESENT(mode_activation_dryr))                                         &
       glomap_config%mode_activation_dryr = mode_activation_dryr
@@ -1597,6 +1601,8 @@ IF (ukca_config%l_ukca_mode) THEN
     IF (PRESENT(ukca_mode_seg_size))                                           &
       glomap_config%ukca_mode_seg_size = ukca_mode_seg_size
     IF (PRESENT(i_mode_setup)) glomap_config%i_mode_setup = i_mode_setup
+    IF (PRESENT(particle_x_bleach_lifetime))                                   &
+      glomap_config%particle_x_bleach_lifetime = particle_x_bleach_lifetime
     IF (PRESENT(l_dust_mp_ageing))                                             &
       glomap_config%l_dust_mp_ageing = l_dust_mp_ageing
     IF (.NOT. (ukca_config%l_ukca_drydep_off)) THEN

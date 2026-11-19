@@ -68,7 +68,7 @@ SAVE
 INTEGER, PARAMETER :: nmodes=8       ! No of modes
 INTEGER, PARAMETER :: nmodes_sol = 4 ! No of soluble modes
 INTEGER, PARAMETER :: nmodes_ins = 4 ! No of insoluble modes
-INTEGER, PARAMETER :: ncp_max=10      ! No of components
+INTEGER, PARAMETER :: ncp_max=12      ! No of components
 INTEGER, PARAMETER :: ncation=3      ! No possible cation species
 INTEGER, PARAMETER :: nanion =4      ! No possible anion species
 
@@ -82,6 +82,8 @@ INTEGER, PARAMETER :: cp_no3=7  ! Index to store NO3    cpt
 INTEGER, PARAMETER :: cp_nn=8   ! Index to store NaNO3  cpt
 INTEGER, PARAMETER :: cp_nh4=9  ! Index to store NH4    cpt
 INTEGER, PARAMETER :: cp_mp=10  ! Index to store MP     cpt
+INTEGER, PARAMETER :: cp_x_dark=11  ! Index to store absorbing Particle X
+INTEGER, PARAMETER :: cp_x_light=12 ! Index to store bleached Particle X
 
 INTEGER, PARAMETER :: mode_nuc_sol  =1 ! Index of nucleation sol mode
 INTEGER, PARAMETER :: mode_ait_sol  =2 ! Index of Aitken sol mode
@@ -2839,7 +2841,8 @@ SUBROUTINE ukca_mode_sussbcocdump_8mode( glomap_variables_local,               &
                                        i_tune_bc_in,                           &
                                        l_fix_nacl_density_in,                  &
                                        l_fix_ukca_hygroscopicities_in,         &
-                                       l_dust_mp_ageing )
+                                       l_dust_mp_ageing,                       &
+                                       l_particle_x )
 ! ---------------------------------------------------------------------|
 !  Subroutine to define modes and components for version with
 !  sulfate, sea-salt, bc, oc (secondary & primary combined),
@@ -2856,12 +2859,14 @@ INTEGER,                     INTENT(IN)     :: i_tune_bc_in
 LOGICAL,                     INTENT(IN)     :: l_fix_nacl_density_in
 LOGICAL,                     INTENT(IN)     :: l_fix_ukca_hygroscopicities_in
 LOGICAL,                     INTENT(IN)     :: l_dust_mp_ageing
+LOGICAL, OPTIONAL,           INTENT(IN)     :: l_particle_x
 
 ! Local variables
 
 INTEGER :: imode
 INTEGER :: icp
 INTEGER :: ncp
+LOGICAL :: use_particle_x
 
 ! specifies average (rho/mm) for default composition given by mfrac_0
 REAL :: rhommav
@@ -2875,8 +2880,12 @@ CHARACTER(LEN=*), PARAMETER :: RoutineName='UKCA_MODE_SUSSBCOCDUMP_8MODE'
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
+use_particle_x = .FALSE.
+IF (PRESENT(l_particle_x)) use_particle_x = l_particle_x
+
 ! No of components
 glomap_variables_local%ncp = 10
+IF (use_particle_x) glomap_variables_local%ncp = ncp_max
 ncp = glomap_variables_local%ncp
 
 CALL ukca_mode_allocate_ctl_vars ( ncp , glomap_variables_local )
@@ -2885,8 +2894,14 @@ glomap_variables_local%mode(:) = .FALSE.
 
 ! Component names
 glomap_variables_local%component_names(1:ncp) =                                &
+        '       '
+glomap_variables_local%component_names(1:10) =                                 &
         ['h2so4  ','bcarbon','ocarbon','nacl   ','dust   ','sec_org',          &
          'no3    ','nano3  ','nh4    ','mp     ']
+IF (use_particle_x) THEN
+  glomap_variables_local%component_names(cp_x_dark) = 'x_dark '
+  glomap_variables_local%component_names(cp_x_light) = 'x_light'
+END IF
 
 ! Mode switches (1=on, 0=0ff)
 glomap_variables_local%mode_choice=[1,1,1,1,1,1,1,1]
@@ -2895,27 +2910,37 @@ glomap_variables_local%mode_choice=[1,1,1,1,1,1,1,1]
 glomap_variables_local%modesol=[1,1,1,1,0,0,0,0]
 
 ! Component switches (1=on, 0=off)
-glomap_variables_local%component_choice(1:ncp)=[1,1,1,1,1,0,0,0,0,1]
+glomap_variables_local%component_choice(1:ncp) = 0
+glomap_variables_local%component_choice(1:10)=[1,1,1,1,1,0,0,0,0,1]
+IF (use_particle_x) THEN
+  glomap_variables_local%component_choice(cp_x_dark:cp_x_light) = 1
+END IF
 ! * n.b. only have h2so4, bc, dust, oc, nacl, and mp cpts on for this setup *
 ! Components that are soluble
-glomap_variables_local%soluble_choice(1:ncp)=[1,0,0,1,0,0,1,1,1,0]
+glomap_variables_local%soluble_choice(1:ncp) = 0
+glomap_variables_local%soluble_choice(1:10)=[1,0,0,1,0,0,1,1,1,0]
 ! Components allowed in each mode (must be consistent with coag_mode)
+glomap_variables_local%component_mode(:,1:ncp) = 0
 !allowed nuc_sol
-glomap_variables_local%component_mode(1,1:ncp)=[1,0,1,0,0,1,0,0,0,0]
+glomap_variables_local%component_mode(1,1:10)=[1,0,1,0,0,1,0,0,0,0]
 !allowed ait_sol
-glomap_variables_local%component_mode(2,1:ncp)=[1,1,1,0,0,1,1,0,1,1]
+glomap_variables_local%component_mode(2,1:10)=[1,1,1,0,0,1,1,0,1,1]
 !allowed acc_sol
-glomap_variables_local%component_mode(3,1:ncp)=[1,1,1,1,1,1,1,1,1,1]
+glomap_variables_local%component_mode(3,1:10)=[1,1,1,1,1,1,1,1,1,1]
 !allowed cor_sol
-glomap_variables_local%component_mode(4,1:ncp)=[1,1,1,1,1,1,1,1,1,1]
+glomap_variables_local%component_mode(4,1:10)=[1,1,1,1,1,1,1,1,1,1]
 !allowed ait_ins
-glomap_variables_local%component_mode(5,1:ncp)=[0,1,1,0,0,0,0,0,0,1]
+glomap_variables_local%component_mode(5,1:10)=[0,1,1,0,0,0,0,0,0,1]
 !allowed acc_ins
-glomap_variables_local%component_mode(6,1:ncp)=[0,0,0,0,1,0,0,0,0,1]
+glomap_variables_local%component_mode(6,1:10)=[0,0,0,0,1,0,0,0,0,1]
 !allowed cor_ins
-glomap_variables_local%component_mode(7,1:ncp)=[0,0,0,0,1,0,0,0,0,1]
+glomap_variables_local%component_mode(7,1:10)=[0,0,0,0,1,0,0,0,0,1]
 !allowed sup_ins
-glomap_variables_local%component_mode(8,1:ncp)=[0,0,0,0,1,0,0,0,0,1]
+glomap_variables_local%component_mode(8,1:10)=[0,0,0,0,1,0,0,0,0,1]
+IF (use_particle_x) THEN
+  glomap_variables_local%component_mode(2:8,cp_x_dark) = 1
+  glomap_variables_local%component_mode(2:8,cp_x_light) = 1
+END IF
 
 ! Specify size limits of geometric mean diameter for each mode
 ! Set dlim34 here to be 500nm to agree with bin-mode comparison
@@ -2938,32 +2963,41 @@ glomap_variables_local%num_eps =                                               &
                   [1.0e-8,1.0e-8,1.0e-8,1.0e-14,1.0e-8,1.0e-14,1.0e-14,1.0e-20]
 
 ! Initial fractions of mass in each mode among components
-glomap_variables_local%mfrac_0(1,1:ncp)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(:,1:ncp) = 0.0
+glomap_variables_local%mfrac_0(1,1:10)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !NucSol
-glomap_variables_local%mfrac_0(2,1:ncp)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(2,1:10)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !AitSol
-glomap_variables_local%mfrac_0(3,1:ncp)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(3,1:10)=[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !AccSol
-glomap_variables_local%mfrac_0(4,1:ncp)=[0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(4,1:10)=[0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !CorSol
-glomap_variables_local%mfrac_0(5,1:ncp)=[0.0,0.5,0.5,0.0,0.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(5,1:10)=[0.0,0.5,0.5,0.0,0.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !AitIns
-glomap_variables_local%mfrac_0(6,1:ncp)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(6,1:10)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !AccIns
-glomap_variables_local%mfrac_0(7,1:ncp)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(7,1:10)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !CorIns
-glomap_variables_local%mfrac_0(8,1:ncp)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
+glomap_variables_local%mfrac_0(8,1:10)=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,  &
                                          0.0] !SupIns
 ! Molar masses of components (kg mol-1)
-glomap_variables_local%mm(1:ncp)=       [0.098, 0.012, 0.0168, 0.05844, 0.100, &
+glomap_variables_local%mm(1:ncp) = 0.0
+glomap_variables_local%mm(1:10)=        [0.098, 0.012, 0.0168, 0.05844, 0.100, &
                                          0.0168, 0.062, 0.084, 0.018, 0.012]
+IF (use_particle_x) THEN
+  glomap_variables_local%mm(cp_x_dark:cp_x_light) = 0.012
+END IF
 !                                         h2so4  bc     oc      nacl    dust
 !                                         so      no3    nano3  nh4     mp
 ! n.b. mm_bc=0.012, mm_oc=0.012*1.4=0.168 (1.4 POM:OC ratio)
 
 ! Mass density of components (kg m^-3)
-glomap_variables_local%rhocomp(1:ncp)=[1769.0, 1500.0, 1500.0, 1600.0, 2650.0, &
+glomap_variables_local%rhocomp(1:ncp) = 0.0
+glomap_variables_local%rhocomp(1:10)=[1769.0,1500.0,1500.0,1600.0,2650.0,      &
                                        1500.0, 1500.0, 1600.0, 1769.0, 1000.0]
+IF (use_particle_x) THEN
+  glomap_variables_local%rhocomp(cp_x_dark:cp_x_light) = 1000.0
+END IF
 !                                       h2so4   bc      oc      nacl    dust
 !                                       so      no3     nano3   nh4     mp
 
@@ -3020,7 +3054,8 @@ DO imode=1,nmodes
 END DO
 
 ! number of dissociating ions in soluble components
-glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0,0.0]
+glomap_variables_local%no_ions(1:ncp) = 0.0
+glomap_variables_local%no_ions(1:10)=[3.0,0.0,0.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0]
 
 ! Fractions of primary BC/POM emissions to go to each mode at emission
 ! (emit into insoluble Aitken for this setup).
@@ -3049,6 +3084,34 @@ END DO
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 RETURN
 END SUBROUTINE ukca_mode_sussbcocdump_8mode
+
+! ######################################################################
+
+SUBROUTINE ukca_mode_sussbcocdumpx_8mode( glomap_variables_local,              &
+                                         l_radaer_in,                          &
+                                         i_tune_bc_in,                         &
+                                         l_fix_nacl_density_in,                &
+                                         l_fix_ukca_hygroscopicities_in,       &
+                                         l_dust_mp_ageing )
+
+IMPLICIT NONE
+
+TYPE(glomap_variables_type), INTENT(IN OUT) :: glomap_variables_local
+LOGICAL,                     INTENT(IN)     :: l_radaer_in
+INTEGER,                     INTENT(IN)     :: i_tune_bc_in
+LOGICAL,                     INTENT(IN)     :: l_fix_nacl_density_in
+LOGICAL,                     INTENT(IN)     :: l_fix_ukca_hygroscopicities_in
+LOGICAL,                     INTENT(IN)     :: l_dust_mp_ageing
+
+CALL ukca_mode_sussbcocdump_8mode( glomap_variables_local,                     &
+                                   l_radaer_in,                                &
+                                   i_tune_bc_in,                               &
+                                   l_fix_nacl_density_in,                      &
+                                   l_fix_ukca_hygroscopicities_in,             &
+                                   l_dust_mp_ageing,                           &
+                                   .TRUE. )
+
+END SUBROUTINE ukca_mode_sussbcocdumpx_8mode
 
 ! ######################################################################
 

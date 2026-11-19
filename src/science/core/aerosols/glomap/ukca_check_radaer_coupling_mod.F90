@@ -50,7 +50,7 @@ USE ukca_mode_setup,   ONLY: nmodes,                                           &
                              cp_su, cp_bc, cp_oc,                              &
                              cp_cl, cp_du, cp_so,                              &
                              cp_no3, cp_nh4, cp_nn,                            &
-                             cp_mp
+                             cp_mp, cp_x_dark, cp_x_light
 
 USE errormessagelength_mod, ONLY: errormessagelength
 USE parkind1,          ONLY: jprb, jpim
@@ -299,6 +299,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_ait_sol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_ait_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 757
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_ait_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 758
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -387,6 +393,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_acc_sol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_acc_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 759
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_acc_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 760
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -475,6 +487,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_cor_sol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_cor_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 761
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_cor_sol     ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 762
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -507,6 +525,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_ait_insol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_ait_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 763
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_ait_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 764
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -531,6 +555,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_ait_insol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_acc_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 765
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_acc_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 766
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -555,6 +585,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_cor_insol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_cor_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 767
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_cor_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 768
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'
@@ -579,6 +615,12 @@ IF (glomap_config%l_ukca_radaer) THEN
                                                     'pvol_mp_sup_insol'
                 CALL umPrint(umMessage,src=RoutineName)
               END IF
+            CASE (cp_x_dark)
+              i = name2ntpindex('pvol_xd_sup_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 769
+            CASE (cp_x_light)
+              i = name2ntpindex('pvol_xl_sup_insol   ')
+              IF (.NOT. all_ntp(i)%l_required) errcode = 770
             CASE DEFAULT
               cmessage = ' Component not found in RADAER coupling CASE'//      &
                          ' statement'

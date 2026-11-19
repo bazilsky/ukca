@@ -52,7 +52,8 @@ USE ukca_config_specification_mod, ONLY:                                       &
                                  i_sussbcocntnh_5mode_7cpt,                    &
                                  i_solinsol_6mode,                             &
                                  i_sussbcocduntnh_8mode_8cpt,                  &
-                                 i_sussbcocdump_8mode
+                                 i_sussbcocdump_8mode,                         &
+                                 i_sussbcocdumpx_8mode
 
 USE ukca_mode_setup_interface_mod, ONLY: ukca_mode_setup_interface
 
@@ -79,7 +80,8 @@ USE ukca_setup_indices,    ONLY: ukca_indices_sv1,                             &
                                  ukca_indices_solinsol_6mode,                  &
                                  ukca_indices_sussbcocduntnh_8mode_8cpt,       &
                                  ukca_indices_nochem,                          &
-                                 ukca_indices_sussbcocdump_8mode
+                                 ukca_indices_sussbcocdump_8mode,              &
+                                 ukca_indices_sussbcocdumpx_8mode
 
 USE umPrintMgr,            ONLY: umPrint, umMessage,                           &
                                  PrintStatus, PrStatus_Oper
@@ -268,6 +270,9 @@ IF (ukca_config%l_ukca_mode) THEN
     ELSE IF (glomap_config%i_mode_setup == i_sussbcocdump_8mode) THEN ! 13
       CALL ukca_indices_orgv1_soto3
       CALL ukca_indices_sussbcocdump_8mode
+    ELSE IF (glomap_config%i_mode_setup == i_sussbcocdumpx_8mode) THEN ! 14
+      CALL ukca_indices_orgv1_soto3
+      CALL ukca_indices_sussbcocdumpx_8mode
     ELSE
       cmessage=' i_mode_setup has unrecognised value'
       WRITE(umMessage,'(A,I4)') cmessage,glomap_config%i_mode_setup
@@ -342,6 +347,7 @@ USE ukca_config_specification_mod, ONLY:                                       &
                                  i_top_BC,                                     &
                                  i_top_BC_H2O,                                 &
                                  i_du_2mode,                                   &
+                                 i_sussbcocdumpx_8mode,                        &
                                  bl_tracer_mix
 
 USE asad_mod,              ONLY: nrsteps_max
@@ -922,6 +928,13 @@ IF ( (glomap_config%sigma_updraught_scaling < 0.0 .OR.                         &
      ukca_config%l_ukca_scale_ppe ) THEN
   cmessage='sigma_updraught_scaling should be between 0.0 - 10.0'
   errcode = 52
+  CALL ereport(RoutineName,errcode,cmessage)
+END IF
+
+IF (glomap_config%i_mode_setup == i_sussbcocdumpx_8mode .AND.                 &
+    glomap_config%particle_x_bleach_lifetime <= 0.0) THEN
+  cmessage='particle_x_bleach_lifetime must be greater than zero'
+  errcode = 57
   CALL ereport(RoutineName,errcode,cmessage)
 END IF
 

@@ -94,7 +94,8 @@ USE ukca_mode_setup,  ONLY: nmodes,                                            &
                             mode_ait_insol, mode_acc_insol,                    &
                             mode_cor_insol, mode_sup_insol,                    &
                             cp_su, cp_bc, cp_oc, cp_so, cp_cl, cp_du,          &
-                            cp_no3, cp_nh4, cp_nn, cp_mp
+                            cp_no3, cp_nh4, cp_nn, cp_mp, cp_x_dark,           &
+                            cp_x_light
 
 USE ukca_mode_tracer_maps_mod, ONLY:  nmr_index, mmr_index
 USE ukca_mode_verbose_mod, ONLY: verbose => glob_verbose
@@ -4635,6 +4636,16 @@ DO ik = 1, nseg
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_ait_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_ait_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
               CASE DEFAULT
                 cmessage = ' Component not found in RADAER coupling CASE'//    &
                            ' statement'
@@ -4690,6 +4701,16 @@ DO ik = 1, nseg
                                 all_ntp(i)%data_3d(1, 1, 1))
               CASE (cp_mp)
                 i = name2ntpindex('pvol_mp_acc_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_acc_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_acc_sol     ')
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
@@ -4751,6 +4772,16 @@ DO ik = 1, nseg
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_cor_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_cor_sol     ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
               CASE DEFAULT
                 cmessage = ' Component not found in RADAER coupling CASE'//    &
                            ' statement'
@@ -4774,6 +4805,16 @@ DO ik = 1, nseg
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_ait_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_ait_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
               CASE DEFAULT
                 cmessage = ' Component not found in RADAER coupling CASE'//    &
                            ' statement'
@@ -4789,6 +4830,16 @@ DO ik = 1, nseg
                                 all_ntp(i)%data_3d(1, 1, 1))
               CASE (cp_mp)
                 i = name2ntpindex('pvol_mp_acc_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_acc_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_acc_insol   ')
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
@@ -4810,6 +4861,16 @@ DO ik = 1, nseg
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_cor_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_cor_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
               CASE DEFAULT
                 cmessage = ' Component not found in RADAER coupling CASE'//    &
                            ' statement'
@@ -4825,6 +4886,16 @@ DO ik = 1, nseg
                                 all_ntp(i)%data_3d(1, 1, 1))
               CASE (cp_mp)
                 i = name2ntpindex('pvol_mp_sup_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_dark)
+                i = name2ntpindex('pvol_xd_sup_insol   ')
+                CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
+                                seg_pvol(i_start_cp:i_end_cp),                 &
+                                all_ntp(i)%data_3d(1, 1, 1))
+              CASE (cp_x_light)
+                i = name2ntpindex('pvol_xl_sup_insol   ')
                 CALL insert_seg(lb, ncs, nbs, stride_s, model_levels,          &
                                 seg_pvol(i_start_cp:i_end_cp),                 &
                                 all_ntp(i)%data_3d(1, 1, 1))

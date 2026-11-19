@@ -101,6 +101,12 @@ USE ukca_fieldname_mod,  ONLY: maxlen_fieldname,                               &
   fldname_acc_ins_mp,                                                          &
   fldname_cor_ins_mp,                                                          &
   fldname_sup_ins_mp,                                                          &
+  fldname_ait_sol_xd, fldname_acc_sol_xd, fldname_cor_sol_xd,                 &
+  fldname_ait_ins_xd, fldname_acc_ins_xd, fldname_cor_ins_xd,                 &
+  fldname_sup_ins_xd,                                                          &
+  fldname_ait_sol_xl, fldname_acc_sol_xl, fldname_cor_sol_xl,                 &
+  fldname_ait_ins_xl, fldname_acc_ins_xl, fldname_cor_ins_xl,                 &
+  fldname_sup_ins_xl,                                                          &
   fldname_passive_o3,                                                          &
   fldname_age_of_air
 
@@ -163,7 +169,8 @@ USE ukca_mode_setup, ONLY: nmodes,                                             &
                            mode_cor_sol, mode_ait_insol, mode_acc_insol,       &
                            mode_cor_insol, mode_sup_insol,                     &
                            cp_su, cp_bc, cp_oc, cp_cl,                         &
-                           cp_du, cp_so, cp_no3, cp_nh4, cp_nn, cp_mp
+                           cp_du, cp_so, cp_no3, cp_nh4, cp_nn, cp_mp,         &
+                           cp_x_dark, cp_x_light
 
 IMPLICIT NONE
 
@@ -194,7 +201,7 @@ TYPE :: mode_tr_entry
                                                 ! (0 for the mode's NMR tracer)
 END TYPE mode_tr_entry
 
-INTEGER, PARAMETER :: n_mode_tracers = 50       ! No. of recognised MODE tracers
+INTEGER, PARAMETER :: n_mode_tracers = 64       ! No. of recognised MODE tracers
 TYPE(mode_tr_entry):: mode_info(n_mode_tracers) ! Table of associations
 
 ! Local variables
@@ -267,7 +274,21 @@ mode_info=[                                                                    &
   mode_tr_entry(fldname_ait_ins_mp, mode_ait_insol, cp_mp),                    &
   mode_tr_entry(fldname_acc_ins_mp, mode_acc_insol, cp_mp),                    &
   mode_tr_entry(fldname_cor_ins_mp, mode_cor_insol, cp_mp),                    &
-  mode_tr_entry(fldname_sup_ins_mp, mode_sup_insol, cp_mp)                     &
+  mode_tr_entry(fldname_sup_ins_mp, mode_sup_insol, cp_mp),                    &
+  mode_tr_entry(fldname_ait_sol_xd, mode_ait_sol, cp_x_dark),                  &
+  mode_tr_entry(fldname_acc_sol_xd, mode_acc_sol, cp_x_dark),                  &
+  mode_tr_entry(fldname_cor_sol_xd, mode_cor_sol, cp_x_dark),                  &
+  mode_tr_entry(fldname_ait_ins_xd, mode_ait_insol, cp_x_dark),                &
+  mode_tr_entry(fldname_acc_ins_xd, mode_acc_insol, cp_x_dark),                &
+  mode_tr_entry(fldname_cor_ins_xd, mode_cor_insol, cp_x_dark),                &
+  mode_tr_entry(fldname_sup_ins_xd, mode_sup_insol, cp_x_dark),                &
+  mode_tr_entry(fldname_ait_sol_xl, mode_ait_sol, cp_x_light),                 &
+  mode_tr_entry(fldname_acc_sol_xl, mode_acc_sol, cp_x_light),                 &
+  mode_tr_entry(fldname_cor_sol_xl, mode_cor_sol, cp_x_light),                 &
+  mode_tr_entry(fldname_ait_ins_xl, mode_ait_insol, cp_x_light),               &
+  mode_tr_entry(fldname_acc_ins_xl, mode_acc_insol, cp_x_light),               &
+  mode_tr_entry(fldname_cor_ins_xl, mode_cor_insol, cp_x_light),               &
+  mode_tr_entry(fldname_sup_ins_xl, mode_sup_insol, cp_x_light)                &
 ]
 
 ! Ensure all tracer-related data are in uninitialised state

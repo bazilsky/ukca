@@ -36,7 +36,7 @@
 !
 MODULE ukca_emiss_mode_mod
 
-USE ukca_mode_setup,     ONLY: nmodes, cp_bc, cp_oc, cp_su, cp_mp
+USE ukca_mode_setup,     ONLY: nmodes, cp_bc, cp_oc, cp_su, cp_mp, cp_x_dark
 
 USE ukca_config_specification_mod, ONLY: glomap_config, glomap_variables,      &
                                          i_suss_4mode,                         &
@@ -49,7 +49,8 @@ USE ukca_config_specification_mod, ONLY: glomap_config, glomap_variables,      &
                                          i_sussbcocntnh_5mode_7cpt,            &
                                          i_solinsol_6mode,                     &
                                          i_sussbcocduntnh_8mode_8cpt,          &
-                                         i_sussbcocdump_8mode
+                                         i_sussbcocdump_8mode,                 &
+                                         i_sussbcocdumpx_8mode
 USE ukca_constants,      ONLY: m_s, m_so2
 
 USE ereport_mod,         ONLY: ereport
@@ -65,7 +66,7 @@ IMPLICIT NONE
 
 ! List of all allowable offline emissions for testing if a given emission
 ! in a netCDF file is an aerosol emission field.
-CHARACTER(LEN=10), PARAMETER :: aero_ems_species(11) = ["BC_biomass",          &
+CHARACTER(LEN=10), PARAMETER :: aero_ems_species(12) = ["BC_biomass",          &
                                                         "OM_biomass",          &
                                                         "BC_fossil ",          &
                                                         "OM_fossil ",          &
@@ -75,7 +76,8 @@ CHARACTER(LEN=10), PARAMETER :: aero_ems_species(11) = ["BC_biomass",          &
                                                         "SO2_high  ",          &
                                                         "SO2_nat   ",          &
                                                         "MP_frgmnts",          &
-                                                        "MP_fibres "           ]
+                                                        "MP_fibres ",          &
+                                                        "X_dark    "           ]
 
 CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName='UKCA_EMISS_MODE_MOD'
 
@@ -259,6 +261,7 @@ IF (glomap_config%i_mode_setup == i_solinsol_6mode) iso2ems=3
 IF (glomap_config%i_mode_setup == i_sussbcocduntnh_8mode_8cpt) iso2ems=3
 ! SUSSBCOCDUMP_8MODE
 IF (glomap_config%i_mode_setup == i_sussbcocdump_8mode) iso2ems=3
+IF (glomap_config%i_mode_setup == i_sussbcocdumpx_8mode) iso2ems=3
 
 ! Initialise bcoc indicators
 l_emfile_bcoc_bf = .FALSE.
@@ -339,6 +342,11 @@ CASE (3)
     mode_frac(:) = [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.000229, 0.999771]
     mode_diam(:) = [rmdi,rmdi,rmdi,rmdi,rmdi,rmdi,1118.0,13427.0]
     mode_stdev(:) = [rmdi,rmdi,rmdi,rmdi,rmdi,rmdi,1.59,1.8]
+  CASE ('X_dark')
+    icp = cp_x_dark
+    mode_frac(:) = [ 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0 ]
+    mode_diam(:) = [rmdi,rmdi,rmdi,rmdi,rmdi,200.0,rmdi,rmdi]
+    mode_stdev(:) = [rmdi,rmdi,rmdi,rmdi,rmdi,1.59,rmdi,rmdi]
   CASE DEFAULT
     cmessage = 'No emission information coded for ' // TRIM(tracer_name)
     CALL ereport ('UKCA_DEF_MODE_EMISS', iso2ems, cmessage)

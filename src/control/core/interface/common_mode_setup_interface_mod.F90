@@ -60,6 +60,7 @@ USE ukca_mode_setup,                 ONLY:                                     &
     ukca_mode_solinsol_6mode,                                                  &
     ukca_mode_sussbcocduntnh_8mode_8cpt,                                       &
     ukca_mode_sussbcocdump_8mode,                                              &
+    ukca_mode_sussbcocdumpx_8mode,                                             &
     glomap_variables_type
 
 USE ukca_config_specification_mod,   ONLY:                                     &
@@ -73,7 +74,8 @@ USE ukca_config_specification_mod,   ONLY:                                     &
     i_sussbcocntnh_5mode_7cpt,                                                 &
     i_solinsol_6mode,                                                          &
     i_sussbcocduntnh_8mode_8cpt,                                               &
-    i_sussbcocdump_8mode
+    i_sussbcocdump_8mode,                                                      &
+    i_sussbcocdumpx_8mode
 
 USE umPrintMgr,                      ONLY:                                     &
     umPrint,                                                                   &
@@ -192,9 +194,17 @@ CASE (i_sussbcocdump_8mode) ! 13
   CALL ukca_mode_sussbcocdump_8mode( glomap_variables_local,                   &
                                             l_radaer_in,                       &
                                             i_tune_bc_in,                      &
-                                            l_fix_ukca_hygroscopicities_in,    &
                                             l_fix_nacl_density_in,             &
+                                            l_fix_ukca_hygroscopicities_in,    &
                                             l_dust_mp_ageing )
+
+CASE (i_sussbcocdumpx_8mode) ! 14
+  CALL ukca_mode_sussbcocdumpx_8mode( glomap_variables_local,                  &
+                                      l_radaer_in,                             &
+                                      i_tune_bc_in,                            &
+                                      l_fix_nacl_density_in,                   &
+                                      l_fix_ukca_hygroscopicities_in,          &
+                                      l_dust_mp_ageing )
 
 CASE DEFAULT
   cmessage='i_mode_setup_in has unrecognised value'
