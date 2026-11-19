@@ -66,7 +66,7 @@ IMPLICIT NONE
 
 ! List of all allowable offline emissions for testing if a given emission
 ! in a netCDF file is an aerosol emission field.
-CHARACTER(LEN=10), PARAMETER :: aero_ems_species(11) = ["BC_biomass",          &
+CHARACTER(LEN=10), PARAMETER :: aero_ems_species(12) = ["BC_biomass",          &
                                                         "OM_biomass",          &
                                                         "BC_fossil ",          &
                                                         "OM_fossil ",          &
@@ -76,7 +76,8 @@ CHARACTER(LEN=10), PARAMETER :: aero_ems_species(11) = ["BC_biomass",          &
                                                         "SO2_high  ",          &
                                                         "SO2_nat   ",          &
                                                         "MP_frgmnts",          &
-                                                        "MP_fibres "           ]
+                                                        "MP_fibres ",          &
+                                                        "X_dark    "           ]
 
 CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName='UKCA_EMISS_MODE_MOD'
 
