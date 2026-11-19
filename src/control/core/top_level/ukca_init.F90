@@ -347,6 +347,7 @@ USE ukca_config_specification_mod, ONLY:                                       &
                                  i_top_BC,                                     &
                                  i_top_BC_H2O,                                 &
                                  i_du_2mode,                                   &
+                                 i_sussbcocdumpx_8mode,                        &
                                  bl_tracer_mix
 
 USE asad_mod,              ONLY: nrsteps_max
