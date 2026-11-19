@@ -640,14 +640,8 @@ DO imode=1,nmodes
       IF (component(imode,icp)) THEN
         item = item_load_cmip6(imode,icp)   ! find correct stash item no.
         item = item - tsection
-        IF (item < 0) THEN
-          icode = 11
-          cmessage = ' No valid item number identified for this mode'//        &
-                     ' and component'
-          WRITE(umMessage,'(A70,2I6)') cmessage,imode,icp
-          CALL umPrint(umMessage,src=RoutineName)
-          CALL ereport(RoutineName,icode,cmessage)
-        END IF
+        ! Unused table slots (Particle X, SO, ...) have item_load_cmip6 = -1.
+        IF (item < 0) CYCLE
         IF (sf(item,section)) THEN
           DO k = 1,model_levels
             aerosol_component_load(:,:,imode,icp) =                            &
@@ -713,13 +707,8 @@ DO icp=1,ncp
   IF (ANY(component(:,icp))) THEN
     item = item_aerosol_load_cmip6(icp)
     item = item - tsection
-    IF (item < 0) THEN
-      icode = 13
-      cmessage = ' No valid item number identified for this component'
-      WRITE(umMessage,'(A70,I6)') cmessage,icp
-      CALL umPrint(umMessage,src=RoutineName)
-      CALL ereport(RoutineName,icode,cmessage)
-    END IF
+    ! Unused table slots (Particle X, SO, ...) have no total-load STASH.
+    IF (item < 0) CYCLE
     IF (sf(item,section)) THEN
       CALL copydiag(stashwork38(si(item,section,im_index):                     &
            si_last(item,section,im_index)),                                    &
@@ -758,14 +747,8 @@ DO imode=1,nmodes
       IF (component(imode,icp)) THEN
         item = item_component_cmip6(imode,icp)   ! find correct stash item no.
         item = item - tsection
-        IF (item < 0) THEN
-          icode = 15
-          cmessage = ' No valid item number identified for this mode'//        &
-                     ' and component'
-          WRITE(umMessage,'(A70,2I6)') cmessage,imode,icp
-          CALL umPrint(umMessage,src=RoutineName)
-          CALL ereport(RoutineName,icode,cmessage)
-        END IF
+        ! Unused table slots (Particle X, SO, ...) have item_component_cmip6 = -1.
+        IF (item < 0) CYCLE
 
         IF (sf(item,section)) THEN
           CALL copydiag_3d(stashwork38(si(item,section,im_index):              &
