@@ -168,7 +168,7 @@ DO n = 1, n_species
   em_spec(n) = em_chem_spec(n)
   IF ( ukca_config%l_ukca_mode .AND. ANY(aero_ems_species == em_spec(n)) ) THEN
     lmode_emiss(:) = .FALSE.
-    CALL ukca_def_mode_emiss(em_spec(n), lmode_emiss, icp,vert_fact = vert_fact)
+    CALL ukca_def_mode_emiss(em_spec(n), lmode_emiss, icp)
     n_per_species(n) = 1 + 2*COUNT(lmode_emiss)
   ELSE
     n_per_species(n) = 1   ! One entry for each non-aerosol species
