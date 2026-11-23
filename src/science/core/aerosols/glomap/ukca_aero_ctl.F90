@@ -37,13 +37,13 @@ CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName='UKCA_AERO_CTL_MOD'
 
 CONTAINS
 
-! Subroutine Interface:
+! Subroutine Interface
 SUBROUTINE ukca_aero_ctl(i_month, i_day_number,                                &
                 i_hour,i_minute, dtc,                                          &
                 row_length, rows, model_levels,                                &
                 n_chemistry_tracers,                                           &
                 n_mode_tracers,                                                &
-                pres,                                                          &
+                pres,r_troposphere,                                                          &
                 temp,                                                          &
                 q,                                                             &
                 rh3d, rh3d_clr,                                                &
@@ -280,6 +280,7 @@ INTEGER, INTENT(IN) :: wetox_in_aer      ! 0 external, 1 internal
 
 REAL, INTENT(IN) :: dtc                                  ! timestep(s)
 REAL, INTENT(IN) :: pres(row_length, rows, model_levels) ! pressure
+REAL, INTENT(IN) :: r_troposphere(row_length,rows,model_levels) ! pressure
 REAL, INTENT(IN) :: temp(row_length, rows, model_levels) ! temperature
 REAL, INTENT(IN) :: q(row_length, rows, model_levels)    ! sp humidity
 REAL, INTENT(IN) :: rh3d(row_length, rows, model_levels) ! rh (frac)
@@ -641,6 +642,8 @@ REAL :: seg_plower(nbox)
 ! Air pressure at mid-point (Pa)
 REAL :: seg_pmid(nbox)
 ! Air pressure at upper interface (Pa)
+REAL :: seg_rtrop(nbox)
+! rtrop flag 
 REAL :: seg_pupper(nbox)
 ! Aerosol partial volume of each cpt in each mode
 REAL :: seg_pvol(nbox * nmodes * glomap_variables%ncp)
@@ -1319,7 +1322,7 @@ END IF
 !$OMP nmax_mode_diags,nmr_index,nucl_on, nseg,nukca_d1items,                   &
 !$OMP wetox_on, cond_on, coag_on,                                              &
 !$OMP fine_no3_prod_on, coarse_no3_prod_on, hno3_uptake_coeff,                 &
-!$OMP num_eps, nzts, p_bdrs, pres, q,                                          &
+!$OMP num_eps, nzts, p_bdrs, pres, r_troposphere, q,                                          &
 !$OMP rainout_on, rgas, rh3d, rh3d_clr, root2, row_length, rows,               &
 !$OMP sea_ice_frac, scale_delso2, sigmag, stride_s, temp, u_s,                 &
 !$OMP ukca_config, ukcaD1codes, verbose, verbose_local,                        &
@@ -1338,7 +1341,7 @@ END IF
 !$OMP             seg_jlabove, seg_karr, seg_land_frac, seg_larr, seg_lday,    &
 !$OMP             seg_lowcloud, seg_lwc, seg_md, seg_mdt, seg_mdtfixflag,      &
 !$OMP             seg_mdtfixsink, seg_mdwat, seg_mfpa, seg_n_merge_1d,         &
-!$OMP             seg_nbadmdt, seg_nd, seg_plower, seg_pmid, seg_pupper,       &
+!$OMP             seg_nbadmdt, seg_nd, seg_plower, seg_pmid,seg_rtrop, seg_pupper,       &
 !$OMP             seg_pvol, seg_pvol_wat, seg_rh, seg_rh_clr, seg_rhoa,        &
 !$OMP             seg_rhopar, seg_s, seg_s0, seg_s0_dot_condensable,           &
 !$OMP             seg_sarea, seg_seaice, seg_sm, seg_surtp, seg_t,             &
@@ -1400,6 +1403,8 @@ DO ik = 1, nseg
                    temp(1, 1, 1) ,seg_t(1))
   CALL extract_seg(lb, ncs, nbs, stride_s, model_levels,                       &
                    pres(1, 1, 1), seg_pmid(1))
+  CALL extract_seg(lb, ncs, nbs, stride_s, model_levels,                       &
+                   r_troposphere(1, 1, 1), seg_rtrop(1))
   CALL extract_seg(lb, ncs, nbs, stride_s, model_levels,                       &
                    p_bdrs(1, 1, 1), seg_pupper(1))
   CALL extract_seg(lb, ncs, nbs, stride_s, model_levels,                       &
@@ -2048,7 +2053,7 @@ DO ik = 1, nseg
                       seg_nd, seg_mdt, seg_md, seg_mdwat, seg_s0, seg_drydp,   &
                       seg_wetdp, seg_rhopar, seg_dvol, seg_wvol, seg_sm,       &
                       seg_aird, seg_airdm3, seg_rhoa, seg_mfpa, seg_dvisc,     &
-                      seg_t, seg_tsqrt, seg_rh, seg_rh_clr, seg_s, seg_pmid,   &
+                      seg_t, seg_tsqrt, seg_rh, seg_rh_clr, seg_s, seg_pmid,seg_rtrop,   &
                       seg_pupper, seg_plower, seg_zo3, seg_zho2, seg_zh2o2,    &
                       seg_ustr, seg_znotg, seg_surtp, seg_craing, seg_draing,  &
                       seg_craing_up, seg_csnowg, seg_dsnowg, seg_fconv_conv,   &
