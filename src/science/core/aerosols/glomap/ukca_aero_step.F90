@@ -35,7 +35,7 @@ CONTAINS
 SUBROUTINE ukca_aero_step(nbox,nchemg,nadvg,nbudaer,                           &
  nd,mdt,md,mdwat,s0g,drydp,wetdp,rhopar,dvol,wvol,sm,                          &
  aird,airdm3,rhoa,mfpa,dvisc,t,tsqrt,rh,RH_clr,                                &
- s,pmid,pupper,plower,                                                         &
+ s,pmid,rtrop,pupper,plower,                                                         &
  zo3,zho2,zh2o2,ustr,znot,surtp,                                               &
  crain,drain,crain_up,csnow,dsnow,                                             &
  fconv_conv,lowcloud,vfac,clf,                                                 &
@@ -415,6 +415,7 @@ REAL, INTENT(IN) :: rh(nbox)
 REAL, INTENT(IN) :: RH_clr(nbox)
 REAL, INTENT(IN) :: s(nbox)
 REAL, INTENT(IN) :: pmid(nbox)
+REAL, INTENT(IN) :: rtrop(nbox)
 REAL, INTENT(IN) :: pupper(nbox)
 REAL, INTENT(IN) :: plower(nbox)
 REAL, INTENT(IN) :: zo3(nbox)
@@ -869,7 +870,7 @@ DO imts=1,nmts
   IF (coag_on == 1) THEN
     CALL ukca_calc_coag_kernel(nbox,kii_arr,kij_arr,                           &
      drydp,dvol,wetdp,wvol,rhopar,mfpa,dvisc,t,                                &
-     coag_on,icoag)
+     coag_on,icoag,rtrop)
   ELSE
     kii_arr(:,:) = 0.0
     kij_arr(:,:,:) = 0.0
