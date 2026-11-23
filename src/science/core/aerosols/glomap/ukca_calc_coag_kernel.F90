@@ -36,7 +36,7 @@ CONTAINS
 
 SUBROUTINE ukca_calc_coag_kernel(nbox,kii_arr,kij_arr,                         &
  drydp,dvol,wetdp,wvol,rhopar,mfpa,dvisc,t,                                    &
- coag_on,icoag)
+ coag_on,icoag,rtrop)
 !-------------------------------------------------------------------
 !
 ! Purpose
@@ -182,6 +182,7 @@ REAL, INTENT(IN)    :: rhopar(nbox,nmodes)
 REAL, INTENT(IN)    :: mfpa(nbox)
 REAL, INTENT(IN)    :: dvisc(nbox)
 REAL, INTENT(IN)    :: t(nbox)
+REAL, INTENT(IN)    :: rtrop(nbox)
 REAL, INTENT(OUT)   :: kii_arr(nbox,nmodes)
 REAL, INTENT(OUT)   :: kij_arr(nbox,nmodes,nmodes)
 !
@@ -206,6 +207,7 @@ REAL    :: rpj(nbox)
 REAL    :: rhoj(nbox)
 LOGICAL (KIND=log_small) :: mask1(nbox)
 LOGICAL (KIND=log_small) :: mask2(nbox)
+LOGICAL (KIND=log_small) :: rtrop_mask(nbox)
 
 INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
 INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
@@ -222,8 +224,15 @@ IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 mode        => glomap_variables%mode
 modesol     => glomap_variables%modesol
 
-mask1(:) = .TRUE. ! set to calculate kernels for all boxes
-mask2(:) = .TRUE. ! set to calculate kernels for all boxes
+!mask1(:) = .TRUE. ! set to calculate kernels for all boxes
+!mask2(:) = .TRUE. ! set to calculate kernels for all boxes
+
+rtrop_mask(:) = .FALSE.
+WHERE(rtrop == 1.0)
+    rtrop_mask = .TRUE.
+END WHERE
+mask1(:) = rtrop_mask(:) ! set to calculate kernels for all boxes
+mask2(:) = rtrop_mask(:) ! set to calculate kernels for all boxes
 
 ! Initialise kii and kij arrays to zero (no coagulation)
 DO imode=1,nmodes
@@ -245,7 +254,7 @@ DO imode=mode_nuc_sol,mode_cor_sol ! KII for intra-coag over soluble modes
     vpi(:)=wvol(:,imode)
     rpi(:)=wetdp(:,imode)/2.0
     rhoi(:)=rhopar(:,imode)
-
+    kii(:) = 0 
     CALL ukca_coag_coff_v(nbox,mask1,rpi,rpi,vpi,vpi,rhoi,rhoi,                &
          mfpa,dvisc,t,kii,coag_on,icoag)
     !
@@ -258,7 +267,7 @@ DO imode=mode_nuc_sol,mode_cor_sol ! KII for intra-coag over soluble modes
         vpj(:)=wvol(:,jmode)
         rpj(:)=wetdp(:,jmode)/2.0
         rhoj(:)=rhopar(:,jmode)
-
+        kij(:) = 0
         CALL ukca_coag_coff_v(nbox,mask2,rpi,rpj,vpi,vpj,rhoi,rhoj,            &
              mfpa,dvisc,t,kij,coag_on,icoag)
         !
@@ -280,7 +289,7 @@ DO imode=mode_nuc_sol,mode_cor_sol ! KII for intra-coag over soluble modes
           vpj(:)=dvol(:,jmode)
         END IF
         rhoj(:)=rhopar(:,jmode)
-
+        kij(:) = 0
         CALL ukca_coag_coff_v(nbox,mask2,rpi,rpj,vpi,vpj,rhoi,rhoj,            &
              mfpa,dvisc,t,kij,coag_on,icoag)
         !
@@ -298,6 +307,7 @@ DO imode=mode_ait_insol,mode_sup_insol ! loop over insoluble modes
     vpi(:)=wvol(:,imode)
     rpi(:)=wetdp(:,imode)/2.0
     rhoi(:)=rhopar(:,imode)
+    kii(:) = 0
     CALL ukca_coag_coff_v(nbox,mask1,rpi,rpi,vpi,vpi,rhoi,rhoi,                &
          mfpa,dvisc,t,kii,coag_on,icoag)
     !
@@ -311,6 +321,7 @@ DO imode=mode_ait_insol,mode_sup_insol ! loop over insoluble modes
           vpj(:)=wvol(:,jmode)
           rpj(:)=wetdp(:,jmode)/2.0
           rhoj(:)=rhopar(:,jmode)
+          kij(:)=0
           CALL ukca_coag_coff_v(nbox,mask2,rpi,rpj,vpi,vpj,rhoi,rhoj,          &
                mfpa,dvisc,t,kij,coag_on,icoag)
           !
