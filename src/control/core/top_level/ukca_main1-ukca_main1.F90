@@ -421,6 +421,11 @@ REAL :: nat_psc(                                                               &
           ukca_config%rows,                                                    &
           ukca_config%model_levels)
 
+REAL :: r_troposphere(                                                         &
+          ukca_config%row_length,                                              &
+          ukca_config%rows,                                                    &
+          ukca_config%model_levels)
+
 ! Trop CH4 burden in moles
 REAL :: trop_ch4_mol(                                                          &
           ukca_config%row_length,                                              &
@@ -2794,6 +2799,10 @@ IF (do_aerosol) THEN
     uph2so4inaer = 0
     wetox_in_aer = 0
   END IF
+  r_troposphere(:,:,:) = 0.0
+  WHERE(l_troposphere)
+      r_troposphere = 1.0
+  END WHERE
 
   !!!! In the call below, note that cloud_frac field may have lower bound of 0
   !!!! hence the subrange 1:model_levels is specified. This relates to a
@@ -2805,7 +2814,7 @@ IF (do_aerosol) THEN
        row_length, rows, model_levels,                                         &
        n_chem_tracers+n_aero_tracers,                                          &
        n_mode_tracers,                                                         &
-       p_theta_levels,                                                         &
+       p_theta_levels,r_troposphere,                                           &
        t_theta_levels,                                                         &
        q,                                                                      &
        rel_humid_frac,                                                         &
