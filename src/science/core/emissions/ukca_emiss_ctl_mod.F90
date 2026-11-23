@@ -1067,7 +1067,7 @@ DO l = 1, num_em_flds
                                 emissions(l)%three_dim,                        &
                                 emissions(l)%values(:,:,:),                    &
                                 aer_emmas, aer_emnum, lmode_emiss, emiss_levs, &
-                                icp)
+                                icp,emissions(l)%vert_fact)
 
     CALL ukca_emiss_mode_map(row_length, rows, model_levels,                   &
                              aer_emmas, aer_emnum, emiss_levs, icp,            &
