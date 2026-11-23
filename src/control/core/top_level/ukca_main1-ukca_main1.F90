@@ -2799,9 +2799,9 @@ IF (do_aerosol) THEN
     uph2so4inaer = 0
     wetox_in_aer = 0
   END IF
-  r_troposphere(:,:,:) = 0.0
-  WHERE(l_troposphere)
-      r_troposphere = 1.0
+  r_troposphere(:,:,:) = 1.0
+  WHERE(l_stratosphere)
+      r_troposphere = 0.0
   END WHERE
 
   !!!! In the call below, note that cloud_frac field may have lower bound of 0
