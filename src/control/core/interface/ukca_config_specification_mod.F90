@@ -494,6 +494,8 @@ TYPE :: glomap_config_spec_type
                                        ! via adjusting BC mass density and
                                        ! refractive index mixing approximations
   INTEGER :: i_ukca_activation_scheme  ! Activation scheme to use
+  INTEGER :: i_ukca_constvertvel       ! type of constant vertical velocity
+                                       ! approximation
   INTEGER :: i_ukca_nwbins             ! Value of nwbins in Activate (1-20)
                                        ! See Rosalind West paper for details
                                        ! doi:10.5194/acp-14-6369-2014
@@ -510,6 +512,8 @@ TYPE :: glomap_config_spec_type
                                        ! diameter for nucleation soluble mode.
   LOGICAL :: l_ukca_sfix               ! True for diagnosing UKCA CCN at
                                        ! fixed supersaturation
+  LOGICAL :: l_ukca_kappa              ! True when using kappa-kohler aerosol
+                                       ! activation
   REAL :: sigma_updraught_scaling      ! Scaling factor for standard deviation
                                        ! of updraught velocities
 
@@ -604,9 +608,18 @@ INTEGER, PARAMETER :: int_method_be = 5           ! ASAD Backward-Euler solver
 INTEGER, PARAMETER :: int_method_be_explicit = 10 ! Explicit B-E solver
 
 ! Option codes for 'i_ukca_activation_scheme'
-INTEGER, PARAMETER :: i_ukca_activation_off = 0   ! No activation scheme
-INTEGER, PARAMETER :: i_ukca_activation_arg = 1   ! Abdul-Razzak & Ghan
-INTEGER, PARAMETER :: i_ukca_activation_jones = 2 ! Jones
+INTEGER, PARAMETER :: i_ukca_activation_off = 0    ! No activation scheme
+INTEGER, PARAMETER :: i_ukca_activation_arg = 1    ! Abdul-Razzak & Ghan
+INTEGER, PARAMETER :: i_ukca_activation_jones = 2  ! Jones
+INTEGER, PARAMETER :: i_ukca_activation_BN2010 = 3 ! BN2010
+INTEGER, PARAMETER :: i_ukca_activation_MN2014 = 4 ! MN2014
+INTEGER, PARAMETER :: i_ukca_activation_parsec = 5 ! Parsec
+INTEGER, PARAMETER :: i_ukca_activation_ghosh = 6  ! Ghosh et al. (2024)
+
+! Option codes for 'i_ukca_constvertvel'
+INTEGER, PARAMETER :: i_ukca_constvertvel_foursigma = 1 ! 4*sigma
+INTEGER, PARAMETER :: i_ukca_constvertvel_averaged  = 2 ! Averaged
+INTEGER, PARAMETER :: i_ukca_constvertvel_charup    = 3 ! Characteristic updraft
 
 ! Option codes for 'i_ukca_light_param'
 INTEGER, PARAMETER :: i_light_param_off   = 0     ! No lightning scheme
@@ -1030,11 +1043,13 @@ glomap_config%l_ukca_mp_fibre = .FALSE.
 glomap_config%l_ukca_radaer = .FALSE.
 glomap_config%i_ukca_tune_bc = imdi
 glomap_config%i_ukca_activation_scheme = imdi
+glomap_config%i_ukca_constvertvel = imdi
 glomap_config%i_ukca_nwbins = imdi
 glomap_config%sigwmin = rmdi
 glomap_config%l_ntpreq_n_activ_sum = .FALSE.
 glomap_config%l_ntpreq_dryd_nuc_sol = .FALSE.
 glomap_config%l_ukca_sfix = .FALSE.
+glomap_config%l_ukca_kappa = .FALSE.
 glomap_config%sigma_updraught_scaling = rmdi
 
 ! -- GLOMAP temporary logicals --
@@ -1095,7 +1110,7 @@ SUBROUTINE ukca_get_config(                                                    &
    i_mode_nzts, ukca_mode_seg_size,                                            &
    i_mode_setup, i_mode_bln_param_method, i_mode_nucscav,                      &
    i_ukca_tune_bc,                                                             &
-   i_ukca_activation_scheme, i_ukca_nwbins,                                    &
+   i_ukca_activation_scheme, i_ukca_constvertvel, i_ukca_nwbins,               &
    n_dust_emissions,                                                           &
    i_dust_scheme,                                                              &
    dzsoil_layer1,                                                              &
@@ -1206,6 +1221,7 @@ SUBROUTINE ukca_get_config(                                                    &
    l_ntpreq_n_activ_sum,                                                       &
    l_ntpreq_dryd_nuc_sol,                                                      &
    l_ukca_sfix,                                                                &
+   l_ukca_kappa,                                                               &
    l_fix_neg_pvol_wat,                                                         &
    l_fix_ukca_impscav,                                                         &
    l_fix_nacl_density,                                                         &
@@ -1290,6 +1306,7 @@ INTEGER, OPTIONAL, INTENT(OUT) :: i_mode_bln_param_method
 INTEGER, OPTIONAL, INTENT(OUT) :: i_mode_nucscav
 INTEGER, OPTIONAL, INTENT(OUT) :: i_ukca_tune_bc
 INTEGER, OPTIONAL, INTENT(OUT) :: i_ukca_activation_scheme
+INTEGER, OPTIONAL, INTENT(OUT) :: i_ukca_constvertvel
 INTEGER, OPTIONAL, INTENT(OUT) :: i_ukca_nwbins
 INTEGER, OPTIONAL, INTENT(OUT) :: n_dust_emissions
 INTEGER, OPTIONAL, INTENT(OUT) :: i_dust_scheme
@@ -1439,6 +1456,7 @@ LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_radaer
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ntpreq_n_activ_sum
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ntpreq_dryd_nuc_sol
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_sfix
+LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_kappa
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_fix_neg_pvol_wat
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_fix_ukca_impscav
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_fix_nacl_density
@@ -1789,6 +1807,8 @@ IF (PRESENT(l_ukca_radaer)) l_ukca_radaer = glomap_config%l_ukca_radaer
 IF (PRESENT(i_ukca_tune_bc)) i_ukca_tune_bc = glomap_config%i_ukca_tune_bc
 IF (PRESENT(i_ukca_activation_scheme))                                         &
   i_ukca_activation_scheme = glomap_config%i_ukca_activation_scheme
+IF (PRESENT(i_ukca_constvertvel))                                              &
+  i_ukca_constvertvel = glomap_config%i_ukca_constvertvel
 IF (PRESENT(i_ukca_nwbins)) i_ukca_nwbins = glomap_config%i_ukca_nwbins
 IF (PRESENT(sigwmin)) sigwmin = glomap_config%sigwmin
 IF (PRESENT(sigma_updraught_scaling))                                          &
@@ -1798,6 +1818,7 @@ IF (PRESENT(l_ntpreq_n_activ_sum))                                             &
 IF (PRESENT(l_ntpreq_dryd_nuc_sol))                                            &
   l_ntpreq_dryd_nuc_sol = glomap_config%l_ntpreq_dryd_nuc_sol
 IF (PRESENT(l_ukca_sfix)) l_ukca_sfix = glomap_config%l_ukca_sfix
+IF (PRESENT(l_ukca_kappa)) l_ukca_kappa = glomap_config%l_ukca_kappa
 
 ! -- GLOMAP temporary logicals --
 IF (PRESENT(l_fix_neg_pvol_wat))                                               &

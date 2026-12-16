@@ -27,9 +27,21 @@
 !
 MODULE ukca_aero_ctl_mod
 
+USE ukca_um_legacy_mod, ONLY: stashcode_glomap_sec,                            &
+                              n_mode_diags,                                    &
+                              n_mode_CCN,                                      &
+                              nukca_d1items,                                   &
+                              ukcaD1codes,                                     &
+                              item1_mode_diags,                                &
+                              item1_mode_CCN,                                  &
+                              L_ukca_mode_diags,                               &
+                              item1_nitrate_diags, itemN_nitrate_diags,        &
+                              item1_dust3mode_diags, itemN_dust3mode_diags,    &
+                              log_v, rgas => r
 USE ukca_types_mod, ONLY: log_small, integer_32
 USE parkind1,   ONLY: jprb, jpim
 USE yomhook,    ONLY: lhook, dr_hook
+USE ukca_constants,        ONLY: pi
 
 IMPLICIT NONE
 
@@ -63,6 +75,7 @@ SUBROUTINE ukca_aero_ctl(i_month, i_day_number,                                &
                 delso2_wet_o3,                                                 &
                 delso2_dry_oh,                                                 &
                 mode_diags,                                                    &
+                mode_diags_CCN,                                                &
                 cloud_frac,                                                    &
                 cloud_liq_frac,                                                &
                 cloud_liq_wat,                                                 &
@@ -86,7 +99,7 @@ USE ukca_um_legacy_mod, ONLY: stashcode_glomap_sec,                            &
                               log_v, umErf, rgas => r
 
 USE ukca_drydiam_field_mod, ONLY: drydiam
-USE ukca_config_defs_mod, ONLY: nmax_mode_diags
+USE ukca_config_defs_mod, ONLY: nmax_mode_diags, nmax_mode_CCN
 
 USE ukca_mode_setup,  ONLY: nmodes,                                            &
                             mode_nuc_sol,mode_ait_sol,                         &
@@ -113,6 +126,10 @@ USE ukca_config_specification_mod, ONLY:                                       &
                             ukca_config, glomap_config,                        &
                             i_ukca_activation_arg,                             &
                             i_ukca_activation_jones,                           &
+                            i_ukca_activation_BN2010,                          &
+                            i_ukca_activation_MN2014,                          &
+                            i_ukca_activation_parsec,                          &
+                            i_ukca_activation_ghosh,                           &
                             glomap_variables
 USE ukca_config_constants_mod, ONLY: avogadro, boltzmann
 USE ukca_constants, ONLY: pi
@@ -359,6 +376,9 @@ REAL, INTENT(IN OUT) :: mode_diags(row_length, rows,                           &
 
 REAL, INTENT(IN) :: z_half_alllevs(1:row_length,1:rows,                        &
                                    1:model_levels)
+
+! 3-D CCN diagnostic array
+REAL, INTENT(INOUT) :: mode_diags_CCN(row_length,rows,model_levels,n_mode_CCN)
 
 ! Non transported prognostics
 TYPE(ntp_type), INTENT(IN OUT) :: all_ntp(dim_ntp)
@@ -1251,7 +1271,11 @@ nbadmdt_3d(:, :, :, :) = 0
 CALL log_v(nmodes, sigmag, log_sigmag)
 
 ! Allocate the drydiam array (input to UKCA_ACTIVATE) if required.
-IF ( ( glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg )       &
+IF (( (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .OR.   &
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh) )    &
      .AND. .NOT. ALLOCATED(drydiam) ) THEN
   ALLOCATE(drydiam(row_length, rows, model_levels, nmodes))
   drydiam(:, :, :, :) = 0.0
@@ -1374,7 +1398,8 @@ END IF
 !$OMP             seg_tr_rs, seg_tsqrt, seg_ustr, seg_v1d_tmp, seg_vba,        &
 !$OMP             seg_vconc, seg_vfac, seg_wetdp, seg_wvol, seg_zh2o2,         &
 !$OMP             seg_zho2, seg_znotg, seg_zo3,                                &
-!$OMP             y)
+!$OMP             y,                                                           &
+!$OMP             nmax_mode_CCN )
 
 ! dealing with non-uniform segments
 IF ( nseg > 1 ) THEN
@@ -4453,8 +4478,35 @@ DO ik = 1, nseg
     END DO      ! nukca_d1items
   END IF        ! L_ukca_mode_diags
 
+  ! Write 3-D CCN diagnostics to mode_diags_CCN array
+  IF (L_ukca_mode_diags) THEN  ! fill 3D array
+    k=0
+    DO n=1,nukca_D1items
+      IF (ukcaD1codes(n)%section == stashcode_glomap_sec .AND.          &
+          ukcaD1codes(n)%item >= item1_mode_CCN .AND.                   &
+          ukcaD1codes(n)%item <= item1_mode_CCN+                        &
+          nmax_mode_CCN-1 .AND.                                         &
+          ukcaD1codes(n)%item /= imdi) THEN
+        k=k+1
+        IF (firstcall) THEN
+          WRITE(umMessage,'(A45,3I6)') 'About to set 3-D CCN mode diagnostics for'//  &
+                  ' N,k,item=',n,k,ukcaD1codes(n)%item
+          CALL umPrint(umMessage,src='ukca_aero_ctl')
+        END IF
+      SELECT CASE(UkcaD1codes(n)%item)
+        CASE(item1_mode_CCN:item1_mode_CCN+97)
+          ! Do nothing - these are used by ukca_activate
+        CASE DEFAULT
+          cmessage=' Item not found in CASE statement'
+          CALL ereport('UKCA_AERO_CTL',UkcaD1codes(n)%item,cmessage)
+      END SELECT
+      END IF
+    END DO
+  END IF
+
   SELECT CASE (glomap_config%i_ukca_activation_scheme)
-  CASE ( i_ukca_activation_arg )
+  CASE (i_ukca_activation_arg,i_ukca_activation_BN2010,                        &
+    i_ukca_activation_MN2014,i_ukca_activation_parsec,i_ukca_activation_ghosh)
     ! Fill the drydiam array as input to UKCA_ACTIVATE
     DO imode = 1, nmodes
       IF ( mode(imode) ) THEN

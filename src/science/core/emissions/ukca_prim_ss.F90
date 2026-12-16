@@ -122,6 +122,7 @@ USE ukca_um_legacy_mod,             ONLY: rgas => r
 USE ukca_constants,                 ONLY: pi
 USE ukca_config_constants_mod,      ONLY: avogadro, boltzmann
 
+USE atm_fields_mod,                 ONLY: user_anc1
 USE ukca_mode_setup,                ONLY: cp_cl, nmodes
 
 USE ukca_config_specification_mod,  ONLY: glomap_config, glomap_variables,     &
@@ -180,6 +181,7 @@ INTEGER :: jv
 INTEGER :: modemt
 INTEGER, PARAMETER :: nbins=20
 REAL    :: mbmid(nbins)
+INTEGER :: i, j
 REAL    :: mblo(nbins)
 REAL    :: mbhi(nbins)
 REAL    :: drmid(nbins)
@@ -201,6 +203,7 @@ REAL    :: dfdr(row_length,rows)
 REAL    :: dum
 REAL    :: mbsmall       ! grid limits (molecules per particle)
 REAL    :: mblarge       !
+REAL    :: GE_ss_flux(row_length,rows)
 REAL, PARAMETER :: mbsmall_original = 156.0
 REAL, PARAMETER :: mblarge_original = 4.6e13
 !! changed settings above to match bin -- realised that difference in
@@ -261,6 +264,14 @@ DO jv=1,nbins
   drlo(jv) =(dum*mblo(jv ))**(1.0/3.0)         ! in m
   drhi(jv) =(dum*mbhi(jv ))**(1.0/3.0)         ! in m
 END DO
+
+!  Reshape the geo-eng sea-salt flux from 1-D to 2-D, scale by any sea-ice
+!  present, and convert from kg[NaCl] m-2 sec-1 to the units required by
+!  this routine (the resulting variable aer_mas_primss will be converted
+!  back to kg[NaCl] m-2 sec-1 in the calling routine ukca_emiss_ctl_mod.F90
+!  immediately after the return from the call to this routine).
+GE_ss_flux(:, :) = RESHAPE(user_anc1, (/row_length, rows/))       &
+                   * (1.0-seaice_frac(:, :)) * (mm_da / 0.05844)
 
 ! Determine the scaling factor for emission of sea salt
 IF (glomap_config%l_ukca_scale_sea_salt_ems) THEN
@@ -388,6 +399,14 @@ DO jv = 1,nbins
       ! .. sum up each emitted number into mode in equiv-kg/m2/s
       aer_num_primss(:,:,1,modemt) =                                           &
           aer_num_primss(:,:,1,modemt) + deln_mflux(:,:)
+
+      IF (jv == 8) THEN
+         ! Add geo-eng emissions to bin 8
+         aer_mas_primss(:,:,1,modemt) = aer_mas_primss(:,:,1,modemt)   &
+                                      + GE_ss_flux(:,:)
+         aer_num_primss(:,:,1,modemt) = aer_num_primss(:,:,1,modemt)   &
+                                      + (GE_ss_flux(:,:)/mbmid(jv))
+      ENDIF
 
     END IF    ! if modemt > 0
   END IF     ! if drhi(jv) > cutoff

@@ -82,6 +82,7 @@ SUBROUTINE ukca_activate ( row_length,                                         &
                            kbdim,                                              &
                            n_mode_tracers,                                     &
                            n_mode_diags,                                       &
+                           n_mode_CCN,                                         &
                            nwbins,                                             &
                            p_theta_levels,                                     &
                            t_theta_levels,                                     &
@@ -96,6 +97,7 @@ SUBROUTINE ukca_activate ( row_length,                                         &
                            cdncwt,                                             &
                            mode_tracers,                                       &
                            mode_diags,                                         &
+                           mode_diags_CCN,                                     &
                            glomap_variables_local                              &
                            )
 
@@ -113,7 +115,25 @@ USE parkind1,                  ONLY:                                           &
     jpim
 
 USE ukca_abdulrazzak_ghan_mod, ONLY:                                           &
-    ukca_abdulrazzak_ghan
+    ukca_abdulrazzak_ghan 
+
+USE ukca_BN2010_mod,           ONLY:                                           &
+    ukca_BN2010
+
+USE ukca_MN2014_mod,           ONLY:                                           &
+    ukca_MN2014
+
+!USE ukca_nenes_mod,            ONLY:                                           &
+!    ukca_nenes
+
+!USE ukca_MN2014_mod_v2,        ONLY:                                           &
+!    ukca_MN2014_v2
+
+USE ukca_parsec_mod,           ONLY:                                           &
+    ukca_parsec
+
+USE ukca_ghosh_mod,            ONLY:                                           &
+    ukca_ghosh
 
 USE ukca_activ_mod,            ONLY:                                           &
     activmklin,                                                                &
@@ -126,14 +146,21 @@ USE ukca_um_legacy_mod,        ONLY:                                           &
     stashcode_glomap_sec,                                                      &
     ukcaD1codes,                                                               &
     item1_mode_diags,                                                          &
+    item1_mode_CCN,                                                            &
     Nukca_D1items,                                                             &
     l_ukca_mode_diags,                                                         &
     rgas => r,                                                                 &
     i_gc_activation_arg,                                                       &
-    i_glomap_clim_activation_scheme
+    i_gc_activation_BN2010,                                                    &
+    i_gc_activation_MN2014,                                                    &
+    i_gc_activation_parsec,                                                    &
+    i_gc_activation_ghosh,                                                     &
+    i_glomap_clim_activation_scheme,                                           &
+    pi
 
 USE ukca_config_defs_mod,      ONLY:                                           &
-    nmax_mode_diags
+    nmax_mode_diags,                                                           &
+    nmax_mode_CCN
 
 USE ukca_fixeds_mod,           ONLY:                                           &
     ukca_fixeds
@@ -144,7 +171,14 @@ USE ukca_mode_setup,           ONLY:                                           &
 
 USE ukca_config_specification_mod, ONLY:                                       &
     glomap_config,                                                             &
-    i_ukca_activation_arg
+    i_ukca_activation_arg,                                                     &
+    i_ukca_activation_BN2010,                                                  &
+    i_ukca_activation_MN2014,                                                  &
+    i_ukca_activation_parsec,                                                  &
+    i_ukca_activation_ghosh,                                                   &
+    i_ukca_constvertvel_averaged,                                              &
+    i_ukca_constvertvel_foursigma,                                             &
+    i_ukca_constvertvel_charup
 
 USE umPrintMgr,                ONLY:                                           &
     umPrint,                                                                   &
@@ -169,6 +203,7 @@ INTEGER, INTENT(IN) :: bl_levels         ! array dimension
 INTEGER, INTENT(IN) :: kbdim             ! = theta_field_size=row_length*rows
 INTEGER, INTENT(IN) :: n_mode_tracers    ! # of mode tracers
 INTEGER, INTENT(IN) :: n_mode_diags      ! # of mode diagnostics
+INTEGER, INTENT(IN) :: n_mode_CCN        ! # of 3D CCN diagnostics
 
 ! number of 'bins' or 'class intervals' for calculating pdf. Has to be >= 1
 INTEGER, INTENT(IN)  :: nwbins
@@ -215,6 +250,9 @@ REAL, INTENT(IN)  :: mode_tracers(row_length,rows,model_levels,n_mode_tracers)
 ! MODE diagnostics array
 REAL, INTENT(IN OUT) :: mode_diags(row_length,rows,model_levels,n_mode_diags)
 
+! MODE diagnostics array of 3D CCN
+REAL, INTENT(IN OUT) :: mode_diags_CCN(row_length,rows,model_levels,n_mode_CCN)
+
 TYPE(glomap_variables_type), TARGET, INTENT(IN) :: glomap_variables_local
 
 ! Local variables:
@@ -228,7 +266,8 @@ INTEGER, POINTER :: ncp
 INTEGER, POINTER :: topmode
 
 ! Create an array of fixed supersaturations to run the code at:
-INTEGER, PARAMETER :: nsfix=19           ! number of elements in fixed-S array
+INTEGER, PARAMETER :: nsfix=15           ! number of elements in fixed-S array
+INTEGER, PARAMETER :: twonsfix=30        ! 15*2=30
 
 INTEGER, PARAMETER :: ccnlev=1 ! sets the level on which to call fixeds
 
@@ -240,6 +279,7 @@ INTEGER :: m                   ! loop index
 INTEGER :: n                   ! loop index
 INTEGER :: isfix               ! for looping
 INTEGER :: icode               ! Return code  =0 Normal exit  >1 Error
+INTEGER :: inwbins             ! Jamie loop index to modes
 
 LOGICAL :: first=.TRUE.
 
@@ -253,6 +293,8 @@ REAL :: zaird(kbdim, model_levels)      ! number concentration of air
                                         ! molecules (/m3)
 REAL :: zqm1(kbdim,model_levels)        ! specific humidity[kg kg-1]
 REAL :: zesw(kbdim,model_levels)        ! saturation water vapour pressure
+INTEGER :: zcld_flag(kbdim,model_levels)! flag to indicate if we have cloud or not
+REAL :: zRH(kbdim,model_levels)         ! Relative humidity [%]
 REAL :: zsmax(kbdim,model_levels)       ! maximum supersaturation [fraction]
 REAL :: zcdncact(kbdim,model_levels)    ! no. concentration of activated
                                         ! particles> [m-3]
@@ -264,6 +306,16 @@ REAL :: zn(kbdim,model_levels,nmodes)        ! aerosol no. concentration for
 REAL :: zxtm1(kbdim,model_levels,nmodes,glomap_variables_local%ncp)! component
                                                                    ! mass mixing
                                              ! ratio [kg kg-1]
+
+REAL :: kappao(kbdim,model_levels,nmodes)    ! kappa values saved indipendently
+REAL :: skpa(kbdim,model_levels,nmodes)      ! Standard Kohler parameter A saved independently
+REAL :: skpb(kbdim,model_levels,nmodes)      ! Standard Kohler parameter B (all modes) saved independently
+REAL :: scrit(kbdim,model_levels,nmodes)     ! Critical supersaturation [%]
+!REAL :: height_above_CB(kbdim,model_levels,nmodes) ! Height above cloud base [m]
+REAL :: zheight_above_CB(kbdim,model_levels,nwbins) ! Jamie; Height above cloud base [m]
+REAL :: znactw(kbdim,model_levels,nwbins) ! Jamie; nact for different updraft [m^-3]
+REAL :: zsmaxw(kbdim,model_levels,nwbins) ! Jamie; smax for different updraft
+REAL :: crad(kbdim,model_levels,nmodes)      ! critical radius [m]
 
 ! updraft velocity array for pdf
 REAL :: zsigmaw(kbdim,model_levels) ! std dev of gaussian distn of w
@@ -306,18 +358,41 @@ REAL :: tkeflag(row_length,rows,model_levels)   ! weighted BL TKE = sigw*cldflg
                                                 !                        [m s-1]
 REAL :: zrho_3d(row_length,rows,model_levels)   ! air density
                                                 ! (reshaped from zrho)  [kg m-3]
+REAL :: height_above_CB_3d(row_length,rows,model_levels,nwbins) ! Jamie 3d diag
+REAL :: nactw_3d(row_length,rows,model_levels,nwbins) ! Jamie 3d diag
+REAL :: smaxw_3d(row_length,rows,model_levels,nwbins) ! Jamie 3d diag
 
 ! array of values of fixed-s (*100 to get in %)
-REAL    :: zsfix(nsfix)=[ 0.0002, 0.0004, 0.0006, 0.0008,                      &
-                           0.001,  0.0016, 0.002,  0.0023,                     &
-                           0.003,  0.0033, 0.0038, 0.004,                      &
-                           0.005,  0.006,  0.0075, 0.008,                      &
-                           0.0085, 0.01,   0.012           ]
+!REAL    :: zsfix(nsfix)=[ 0.0002, 0.0004, 0.0006, 0.0008,                      &
+!                           0.001,  0.0016, 0.002,  0.0023,                     &
+!                           0.003,  0.0033, 0.0038, 0.004,                      &
+!                           0.005,  0.006,  0.0075, 0.008,                      &
+!                           0.0085, 0.01,   0.012           ]
+
+! new supersaturations setting for clarity
+REAL    :: zsfix(nsfix)=[  0.001 , 0.0015, 0.002,                               &
+                           0.0025, 0.003, 0.0035, 0.004,                        &
+                           0.0045, 0.005, 0.006,  0.007,                        &
+                           0.008 , 0.009, 0.01,   0.012    ]
 
 REAL    :: zccn(kbdim,nsfix)
 REAL    :: n_ccn(row_length,rows,model_levels)
+REAL    :: zccn_3d(kbdim,model_levels,nsfix)
+REAL    :: n_ccn_3d(row_length,rows,model_levels,nsfix)
 REAL    :: aird_fac !Factor to convert the CDNC to per kg from per m3 for
                     !cloud base level, and then to per m3 for current level
+
+! local dummy variables used for finding wchar
+REAL :: zsmax_dummy(kbdim,model_levels)
+REAL :: zcdncactm_dummy(kbdim,model_levels,nmodes)
+REAL :: zcdncact_dummy(kbdim,model_levels)
+REAL :: skpb_dummy(kbdim,model_levels,nmodes)
+REAL :: skpa_dummy(kbdim,model_levels,nmodes)
+REAL :: scrit_dummy(kbdim,model_levels,nmodes)
+
+! Jamie new dummys neeeded for updraft bin dependent diags
+REAL :: znactw_dummy(kbdim,model_levels,nwbins)
+REAL :: zsmaxw_dummy(kbdim,model_levels,nwbins)
 
 INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
 INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
@@ -326,6 +401,8 @@ REAL(KIND=jprb)               :: zhook_handle
 CHARACTER(LEN=*), PARAMETER :: RoutineName='UKCA_ACTIVATE'
 
 CHARACTER(LEN=errormessagelength) :: cmessage
+
+CHARACTER(32) :: valstr ! Jamie adding for debugging
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
@@ -348,6 +425,37 @@ IF ( first .AND. PrintStatus >= PrStatus_Oper ) THEN
   CALL umPrint(umMessage,src=RoutineName)
 END IF
 
+! initialise to zero
+cldflag(:,:,:)=0           ! initialise to 0
+
+! Set cldflag here, as we need it for the activation schemes,
+! set where cloud liquid fraction > 0 and LWC > 0 kg kg^-1
+! WHERE( (liq_cloud_frac(:,:,:) > 0.0) .AND. (cloud_liq_water(:,:,:) > 0.0) )
+!   cldflag(:,:,:) = 1
+! END WHERE ! old method, where we just mask for all cloudy layers
+
+! We want to create a mask (cldflag) that is 1 if the gridbox is cloudy
+! BUT, we only want to set =1 for the bottom-most of any vertically contiguous cloudy layers
+! NOTE: this is possible to parallelise across j,i. Possibly useful to do later.
+DO j=1,rows
+  DO i=1,row_length
+    
+    ! if on bottom layer, we don't need to check the layer below
+    k=1
+    IF ( (liq_cloud_frac(i,j,k) > 0.0) .AND. (cloud_liq_water(i,j,k) > 0.0) ) THEN
+      cldflag(i,j,k) = 1
+    END IF
+
+    ! for all other layers, we check the layer below to see if it is cloudy as well
+    DO k=2,model_levels
+      IF ( (liq_cloud_frac(i,j,k) > 0.0) .AND. (cloud_liq_water(i,j,k) > 0.0) .AND.&
+            cldflag(i,j,k-1)==0) THEN
+        cldflag(i,j,k) = 1
+      END IF
+    END DO
+  END DO
+END DO
+
 ! Derived quantities
 ! ==================
 DO k=1,model_levels
@@ -359,9 +467,14 @@ DO k=1,model_levels
   zrho_3d(:,:,k)=RESHAPE(zrho(:,k),[row_length,rows]) !Reshape this.
   zqm1(:,k) = RESHAPE(q(:,:,k),[kbdim])
   zesw(:,k) = RESHAPE(qsvp(:,:,k),[kbdim])
+  zcld_flag(:,k) = RESHAPE(cldflag(:,:,k),[kbdim])
 END DO
 
-IF ( glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg ) THEN
+IF (( glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .OR.    &
+     (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010) .OR. &
+     (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014) .OR. &
+     (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec) .OR. &
+     (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh)) THEN
   ! Set No Density (particles per m3) & MMRs from aerosol tracer array
   CALL ukca_activate_calc_zn_zxtm1 ( row_length,                               &
                                      rows,                                     &
@@ -394,42 +507,42 @@ IF ( glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg ) THEN
                                              bl_tke,                           &
                                              sigw )
 
-ELSE IF ( i_glomap_clim_activation_scheme == i_gc_activation_arg ) THEN
+!ELSE IF ( i_glomap_clim_activation_scheme == i_gc_activation_arg ) THEN
   ! Set No Density (particles per m3) & MMRs from aerosol climatolgy
   ! Fill zrdry from ukca_radaer%dry_diam
-  CALL gc_activate_calc_zn_zxtm1 ( row_length,                                 &
-                                   rows,                                       &
-                                   model_levels,                               &
-                                   kbdim,                                      &
-                                   zaird,                                      &
-                                   ncp,                                        &
-                                   mode,                                       &
-                                   topmode,                                    &
-                                   component,                                  &
-                                   zn,                                         &
-                                   zxtm1 )
+  !CALL gc_activate_calc_zn_zxtm1 ( row_length,                                 &
+  !                                 rows,                                       &
+  !                                 model_levels,                               &
+  !                                 kbdim,                                      &
+  !                                 zaird,                                      &
+  !                                 ncp,                                        &
+  !                                 mode,                                       &
+  !                                 topmode,                                    &
+  !                                 component,                                  &
+  !                                 zn,                                         &
+  !                                 zxtm1 )
 
   ! Fill zrdry from drydiam
-  CALL ukca_activate_calc_zrdry ( row_length,                                  &
-                                  rows,                                        &
-                                  model_levels,                                &
-                                  kbdim,                                       &
-                                  mode,                                        &
-                                  topmode,                                     &
-                                  zrdry )
+  !CALL ukca_activate_calc_zrdry ( row_length,                                  &
+  !                                rows,                                        &
+  !                                model_levels,                                &
+  !                                kbdim,                                       &
+  !                                mode,                                        &
+  !                                topmode,                                     &
+  !                                zrdry )
 
   ! Calculate updraft velocity sigw
-  CALL gc_activate_calc_updraft_velocity ( row_length,                         &
-                                           rows,                               &
-                                           model_levels,                       &
-                                           bl_levels,                          &
-                                           bl_tke,                             &
-                                           sigw )
+  !CALL gc_activate_calc_updraft_velocity ( row_length,                         &
+  !                                         rows,                               &
+  !                                         model_levels,                       &
+  !                                         bl_levels,                          &
+  !                                         bl_tke,                             &
+  !                                         sigw )
 
 ELSE
-  WRITE(cmessage,'(A,I0)') 'i_glomap_clim_activation_scheme = ',               &
-                            i_glomap_clim_activation_scheme
-  CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
+  !WRITE(cmessage,'(A,I0)') 'i_glomap_clim_activation_scheme = ',               &
+  !                          i_glomap_clim_activation_scheme
+  !CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
 
   WRITE(cmessage,'(A,I0)') 'i_ukca_activation_scheme = ',                      &
                             glomap_config%i_ukca_activation_scheme
@@ -470,17 +583,111 @@ END IF
 zwalpha(:,:)=skewness
 
 ! vertical velocity
+!IF (nwbins > 1) THEN
+!  ! generate pdf of vertical velocity
+!  CALL activmklin(kbdim, model_levels, nwbins, zvervel_min, zvervel_max,       &
+!                  zwbin, zwarr)
+!  CALL activmkskew(kbdim, model_levels, nwbins, zwarr, zsigmaw(:,:),           &
+!                   zwbar(:,:), zwalpha(:,:), zwpdf)
+!ELSE IF (nwbins == 1) THEN
+!  ! set fixed vertical velocity
+!  zwbin(:,:,:)=1.0
+!  zwpdf(:,:,:)=1.0
+!  zwarr(:,:,1)=zvervel_max(:,:)
+!ELSE
+!  WRITE(umMessage,'(A,I0,A)') 'Invalid value of NWBINS: ',                     &
+!                   nwbins,', should be >=1'
+!  CALL umPrint(umMessage,src=RoutineName)
+!  cmessage = 'Invalid value of NWBINS, should be >=1'
+!  icode = 1
+!  CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
+!END IF
+
+! Initialisation:
+zwchar(:,:)=0.0e0          ! initialise to 0
+zcdncact(:,:)=0.0e0        ! initialise to 0
+zcdncactm(:,:,:)=0.0e0     ! initialise to 0
+kappao(:,:,:)=0.0e0        ! initialise to 0
+crad(:,:,:)=0.0e0          ! initialise to 0
+skpa(:,:,:)=0.0e0          ! initialise to 0
+skpb(:,:,:)=0.0e0          ! initialise to 0
+scrit(:,:,:)=0.0e0         ! initialise to 0
+zheight_above_CB(:,:,:)=0.0e0 ! initialise to 0
+znactw(:,:,:)=0.0e0
+zsmaxw(:,:,:)=0.0e0
+n_activ_sum(:,:,:)=0.0e0   ! initialise to 0
+n_activated(:,:,:,:)=0.0e0 ! initialise to 0
+n_ccn(:,:,:)=0.0e0         ! initialise to 0
+zccn(:,:)=0.0e0            ! initialise to 0
+zccn_3d(:,:,:)=0.0e0       ! initialise to 0
+n_ccn_3d(:,:,:,:)=0.0e0    ! initialise to 0
+zsmax(:,:)=0.0e0           ! initialise to 0
+smaxpc(:,:,:)=0.0e0        ! initialise to 0
+!zwchar(:,:)=0.0e0          ! initialise to 0
+wchar(:,:,:)=0.0e0         ! initialise to 0
+cdncwt(:,:,:)=0.0e0        ! initialise to 0
+!cldflag(:,:,:)=0           ! initialise to 0
+cldbase(:,:,:)=0.0e0       ! initialise to 0
+cdncflag(:,:,:)=0.0e0      ! initialise to 0
+smaxflag(:,:,:)=0.0e0      ! initialise to 0
+wcharflag(:,:,:)=0.0e0     ! initialise to 0
+sigwflag(:,:,:)=0.0e0      ! initialise to 0
+tkeflag(:,:,:)=0.0e0       ! initialise to 0
+height_above_CB_3d(:,:,:,:)=0.0e0
+nactw_3d(:,:,:,:)=0.0e0
+smaxw_3d(:,:,:,:)=0.0e0
+
+! generate the vertical velocity profile
 IF (nwbins > 1) THEN
   ! generate pdf of vertical velocity
   CALL activmklin(kbdim, model_levels, nwbins, zvervel_min, zvervel_max,       &
-                  zwbin, zwarr)
+  zwbin, zwarr)
   CALL activmkskew(kbdim, model_levels, nwbins, zwarr, zsigmaw(:,:),           &
-                   zwbar(:,:), zwalpha(:,:), zwpdf)
-ELSE IF (nwbins == 1) THEN
-  ! set fixed vertical velocity
-  zwbin(:,:,:)=1.0
-  zwpdf(:,:,:)=1.0
-  zwarr(:,:,1)=zvervel_max(:,:)
+  zwbar(:,:), zwalpha(:,:), zwpdf)
+ELSE IF (nwbins==1) THEN
+  SELECT CASE (glomap_config%i_ukca_constvertvel)
+
+  CASE (i_ukca_constvertvel_foursigma)
+    ! set fixed vertical velocity
+    zwbin(:,:,:)=1.0
+    zwpdf(:,:,:)=1.0
+    zwarr(:,:,1)=0.5*zvervel_max(:,:)
+  CASE (i_ukca_constvertvel_averaged)
+    ! set fixed vertical velocity
+    zwbin(:,:,:)=1.0
+    zwpdf(:,:,:)=1.0
+    ! Calc the avrg updraft velocity, following C. Fountoukis et al. 2007
+    ! see also: Meskhidze, et al: doi:10.1029/2004JD005703
+    ! see also: peng et al: doi:10.1029/2004JD004922
+    zwarr(:,:,1)=((2.0/pi)**0.5)*zsigmaw(:,:)
+  CASE (i_ukca_constvertvel_charup)
+    CALL ukca_abdulrazzak_ghan(kbdim,   model_levels,                          &
+                                glomap_variables_local,                        &
+                                zesw,                                          &
+                                zn,      zxtm1,                                &
+                                ztm1,    zapm1,                                &
+                                zqm1,    zrdry,                                &
+                                20,  zwarr,                                    &
+                                zwpdf,   zwbin,                                &
+                                glomap_config%l_fix_ukca_hygroscopicities,     &
+                                zcld_flag,                                     &
+                                zsmax_dummy,   zwchar,                         &
+                                zcdncactm_dummy, zcdncact_dummy,               &
+                                kappao, skpa_dummy, skpb_dummy,                &
+                                glomap_config%l_ukca_kappa, scrit_dummy,       &
+                                znactw_dummy, zsmaxw_dummy)
+    ! cleanest way to do this is to do a run with the activation scheme ARG
+    ! Then we can run any other activation scheme using the predicted
+    ! zwchar values. Considerations for future changes:
+    ! - use BN2010/MN2014 to calculate zwchar
+    ! - add a switch to choose which activation scheme used to calculate zwchar
+    ! - currently this uses 20 updraft bins.
+    ! - This is hard-coded but could be a switch for user to choose.
+    zwbin(:,:,:)=1.0
+    zwpdf(:,:,:)=1.0
+    ! set the updraft velocity to the characteristic updraft velocity
+    zwarr(:,:,1)=zwchar(:,:)
+  END SELECT
 ELSE
   WRITE(umMessage,'(A,I0,A)') 'Invalid value of NWBINS: ',                     &
                    nwbins,', should be >=1'
@@ -490,25 +697,36 @@ ELSE
   CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
 END IF
 
-! Initialisation:
-zcdncactm(:,:,:)=0.0e0     ! initialise to 0
-zcdncact(:,:)=0.0e0        ! initialise to 0
-n_activ_sum(:,:,:)=0.0e0   ! initialise to 0
-n_activated(:,:,:,:)=0.0e0 ! initialise to 0
-n_ccn(:,:,:)=0.0e0         ! initialise to 0
-zccn(:,:)=0.0e0            ! initialise to 0
-zsmax(:,:)=0.0e0           ! initialise to 0
-smaxpc(:,:,:)=0.0e0        ! initialise to 0
-zwchar(:,:)=0.0e0          ! initialise to 0
-wchar(:,:,:)=0.0e0         ! initialise to 0
-cdncwt(:,:,:)=0.0e0        ! initialise to 0
-cldflag(:,:,:)=0           ! initialise to 0
-cldbase(:,:,:)=0.0e0       ! initialise to 0
-cdncflag(:,:,:)=0.0e0      ! initialise to 0
-smaxflag(:,:,:)=0.0e0      ! initialise to 0
-wcharflag(:,:,:)=0.0e0     ! initialise to 0
-sigwflag(:,:,:)=0.0e0      ! initialise to 0
-tkeflag(:,:,:)=0.0e0       ! initialise to 0
+! ! vertical velocity
+! IF (nwbins > 1) THEN
+!   ! generate pdf of vertical velocity
+!   CALL activmklin(kbdim, model_levels, nwbins, zvervel_min, zvervel_max,       &
+!   zwbin, zwarr)
+!   CALL activmkskew(kbdim, model_levels, nwbins, zwarr, zsigmaw(:,:),           &
+!   zwbar(:,:), zwalpha(:,:), zwpdf)
+! ELSE IF (nwbins==1) THEN
+!   SELECT CASE (glomap_config%i_ukca_constvertvel)
+!   CASE (i_ukca_constvertvel_foursigma)
+!     ! set fixed vertical velocity
+!     zwbin(:,:,:)=1.0
+!     zwpdf(:,:,:)=1.0
+!     zwarr(:,:,1)=zvervel_max(:,:)
+!   CASE (i_ukca_constvertvel_averaged)
+!     ! set fixed vertical velocity
+!     zwbin(:,:,:)=1.0
+!     zwpdf(:,:,:)=1.0
+!     zwarr(:,:,1)=((2.0/pi)**0.5)*zsigmaw(:,:)  ! Calc the avrg updraft velocity, following C. Fountoukis et al. 2007
+!     !CASE (i_ukca_constvertvel_charup)
+!     !  ERROR STOP !TODO: fix me later
+!   END SELECT
+! ELSE
+!   WRITE(umMessage,'(A,I0,A)') 'Invalid value of NWBINS: ',                     &
+!                    nwbins,', should be >=1'
+!   CALL umPrint(umMessage,src=RoutineName)
+!   cmessage = 'Invalid value of NWBINS, should be >=1'
+!   icode = 1
+!   CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
+! END IF
 
 IF ( PrintStatus == PrStatus_Diag ) THEN
   WRITE(umMessage,'(A)') 'UKCA_ACTIVATE: Summary of data: '
@@ -570,7 +788,9 @@ IF ( PrintStatus == PrStatus_Diag ) THEN
   CALL umPrint(umMessage,src=RoutineName)
 END IF     ! Prstatus
 
-CALL ukca_abdulrazzak_ghan(kbdim,   model_levels,                              &
+SELECT CASE(glomap_config%i_ukca_activation_scheme)
+CASE (i_ukca_activation_arg)
+  CALL ukca_abdulrazzak_ghan(kbdim,   model_levels,                            &
                            glomap_variables_local,                             &
                            zesw,                                               &
                            zn,      zxtm1,                                     &
@@ -579,8 +799,74 @@ CALL ukca_abdulrazzak_ghan(kbdim,   model_levels,                              &
                            nwbins,  zwarr,                                     &
                            zwpdf,   zwbin,                                     &
                            glomap_config%l_fix_ukca_hygroscopicities,          &
+                           zcld_flag,                                          &
                            zsmax,   zwchar,                                    &
-                           zcdncactm, zcdncact )
+                           zcdncactm, zcdncact,                                &
+                           kappao, skpa, skpb,                                 &
+                           glomap_config%l_ukca_kappa, scrit, znactw, zsmaxw )
+CASE (i_ukca_activation_BN2010)
+  CALL ukca_BN2010(kbdim, model_levels,                                        &
+                           glomap_variables_local,                             &
+                           zesw,                                               &
+                           zn,      zxtm1,                                     &
+                           ztm1,    zapm1,                                     &
+                           zqm1,    zrdry,                                     &
+                           nwbins,  zwarr,                                     &
+                           zwpdf,   zwbin,                                     &
+                           glomap_config%l_fix_ukca_hygroscopicities,          &
+                           zcld_flag,                                          &
+                           zsmax,   zwchar,                                    &
+                           zcdncactm, zcdncact,                                &
+                           kappao, skpa, skpb,                                 &
+                           glomap_config%l_ukca_kappa, scrit )
+CASE (i_ukca_activation_MN2014)
+  CALL ukca_MN2014(kbdim, model_levels,                                        &
+                           glomap_variables_local,                             &
+                           zesw,                                               &
+                           zn,      zxtm1,                                     &
+                           ztm1,    zapm1,                                     &
+                           zqm1,    zrdry,                                     &
+                           nwbins,  zwarr,                                     &
+                           zwpdf,   zwbin,                                     &
+                           glomap_config%l_fix_ukca_hygroscopicities,          &
+                           zcld_flag,                                          &
+                           zsmax,   zwchar,                                    &
+                           zcdncactm, zcdncact,                                &
+                           kappao, skpa, skpb,                                 &
+                           glomap_config%l_ukca_kappa, scrit, znactw, zsmaxw )
+CASE (i_ukca_activation_parsec)
+  CALL ukca_parsec(kbdim, model_levels,                                        &
+                           glomap_variables_local,                             &
+                           zesw,                                               &
+                           zn,      zxtm1,                                     &
+                           ztm1,    zapm1,                                     &
+                           zqm1,    zrdry,                                     &
+                           nwbins,  zwarr,                                     &
+                           zwpdf,   zwbin,                                     &
+                           zsigmaw,                                            &
+                           glomap_config%l_fix_ukca_hygroscopicities,          &
+                           zcld_flag,                                          &
+                           zsmax,   zwchar,                                    &
+                           zcdncactm, zcdncact,                                &
+                           kappao, skpa, skpb,                                 &
+                           glomap_config%l_ukca_kappa, scrit,                  &
+                           zheight_above_CB, znactw, zsmaxw )
+CASE (i_ukca_activation_ghosh)
+  CALL ukca_ghosh(kbdim,   model_levels,                                       &
+                           glomap_variables_local,                             &
+                           zesw,                                               &
+                           zn,      zxtm1,                                     &
+                           ztm1,    zapm1,                                     &
+                           zqm1,    zrdry,                                     &
+                           nwbins,  zwarr,                                     &
+                           zwpdf,   zwbin,                                     &
+                           glomap_config%l_fix_ukca_hygroscopicities,          &
+                           zcld_flag,                                          &
+                           zsmax,   zwchar,                                    &
+                           zcdncactm, zcdncact,                                &
+                           kappao, skpa, skpb,                                 &
+                           glomap_config%l_ukca_kappa, scrit, znactw, zsmaxw)
+END SELECT
 
 IF ( PrintStatus == PrStatus_Diag ) THEN
   WRITE(umMessage,'(A)') 'UKCA_ACTIVATE: Summary after ARG'
@@ -604,6 +890,19 @@ DO imode=1, topmode
                                 [row_length,rows])
     END DO
   END IF
+END DO
+
+! Jamie testing reshape height_above_CB
+DO inwbins=1, nwbins
+  !Add if statement?
+  DO k=1, model_levels
+    height_above_CB_3d(:,:,k,inwbins)=RESHAPE(zheight_above_CB(:,k,inwbins),   &
+            [row_length,rows])
+    nactw_3d(:,:,k,inwbins)=RESHAPE(znactw(:,k,inwbins),                       &
+            [row_length,rows])
+    smaxw_3d(:,:,k,inwbins)=RESHAPE(zsmaxw(:,k,inwbins),                       &
+            [row_length,rows])
+  END DO
 END DO
 
 !reshape zcdncact to n_activ_sum
@@ -639,6 +938,7 @@ WHERE (n_activ_sum < 5.0e6) n_activ_sum = 5.0e6
 
 ! For bottom level set CDNC if liquid cloud fraction > 0
 ! and LWC > 0 kg kg^-1
+cldflag(:,:,:)=0           ! initialise to 0
 DO j=1, rows
   DO i=1, row_length
     IF (liq_cloud_frac(i,j,1) > 0.0 .AND.                                      &
@@ -665,6 +965,9 @@ DO k=2, model_levels
       IF (liq_cloud_frac(i,j,k) > 0.0 .AND.                                    &
           cloud_liq_water(i,j,k) > 0.0 ) THEN
         cldflag(i,j,k)=1
+        !TODO: replace the IF with IF(cld_flag(i,j,k)==1) (once we are happy)
+        !TODO: remove cldflag(i,j,k)=1 (once we are happy that our
+        ! code earlier on is calculating cldflag correctly)
         ! If layer below (i.e. k-1) is cloudy then set CDNC in this level (k)
         ! to number activated at cloud base
         IF ( cldflag(i,j,k-1) == 1 ) THEN
@@ -672,7 +975,11 @@ DO k=2, model_levels
           ! GLOMAP climatology aerosol scheme whereas it controlled by the
           ! temporary logical for interactive GLOMAP aerosols.
           IF ( glomap_config%l_fix_ukca_activate_vert_rep .OR.                 &
-               ( i_glomap_clim_activation_scheme == i_gc_activation_arg ) ) THEN
+               i_glomap_clim_activation_scheme == i_gc_activation_arg .OR.     &
+               i_glomap_clim_activation_scheme == i_gc_activation_BN2010 .OR.  &
+               i_glomap_clim_activation_scheme == i_gc_activation_MN2014 .OR.  &
+               i_glomap_clim_activation_scheme == i_gc_activation_parsec .OR.  &
+               i_glomap_clim_activation_scheme == i_gc_activation_ghosh ) THEN
             !cdncflag is in per m3, but actually want to vertically replicate
             !the per kg value. So, divide by air density at level below to
             !convert to per kg and then use this for the current level.
@@ -708,7 +1015,11 @@ DO k=2, model_levels
   END DO ! j
 END DO ! k
 
-IF ( i_glomap_clim_activation_scheme == i_gc_activation_arg ) THEN
+IF ( i_glomap_clim_activation_scheme == i_gc_activation_arg .OR.              &
+     i_glomap_clim_activation_scheme == i_gc_activation_BN2010 .OR.           &
+     i_glomap_clim_activation_scheme == i_gc_activation_MN2014 .OR.           &
+     i_glomap_clim_activation_scheme == i_gc_activation_parsec .OR.           &
+     i_glomap_clim_activation_scheme == i_gc_activation_ghosh) THEN
   ! Return cdncflag and cdncwt
   IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
   RETURN
@@ -717,17 +1028,31 @@ END IF
 ! Calculate CCN at fixed supersaturation:
 IF (glomap_config%l_ukca_sfix) THEN
 
-  CALL ukca_fixeds(kbdim,                                                      &
-                   zccn,    zn(:,ccnlev,:),                                    &
-                   zxtm1(:,ccnlev,:,:),                                        &
-                   ztm1(:,ccnlev),                                             &
-                   zrdry(:,ccnlev,:),                                          &
-                   zsfix,   nsfix )
+  DO k=1,model_levels  
+    CALL ukca_fixeds(kbdim,                                                    &
+                   zccn_3d(:,k,:),                                             &
+                   zn(:,k,:),                                                  &
+                   zxtm1(:,k,:,:),                                             &
+                   ztm1(:,k),                                                  &
+                   zrdry(:,k,:),                                               &
+                   zsfix,   nsfix,                                             &
+                   kappao(:,k,:),                                              &
+                   glomap_config%l_ukca_kappa,                                 &
+                   crad(:,k,:) )
+  END DO
 
   !reshape zccn to n_ccn:
   DO isfix=1, nsfix
     n_ccn(:,:,isfix)=RESHAPE(zccn(:,isfix),                                    &
          [row_length,rows])
+  END DO
+
+  !reshape zccn_3d to n_ccn_3d:
+  DO isfix=1, nsfix
+    DO k=1, model_levels
+      n_ccn_3d(:,:,k,isfix)=RESHAPE(zccn_3d(:,k,isfix),                        &
+              [row_length,rows])
+    END DO
   END DO
 
 END IF !l_ukca_sfix
@@ -790,6 +1115,374 @@ IF (l_ukca_mode_diags) THEN ! fill 3D array
 
   END DO
 END IF       ! l_ukca_mode_diags
+
+!  Write 3_D diagnostics to mode_diags array
+!  N.B. l_ukca_mode_diags is set whenever a STASH request for a relevant
+!  item is found, and the ukcaD1codes(N)%item is then set, otherwise it is IMDI
+IF (l_ukca_mode_diags) THEN ! fill 3D array
+  m=0
+  DO n=1,Nukca_D1items
+    IF (ukcaD1codes(n)%section == stashcode_glomap_sec .AND.                   &
+        ukcaD1codes(n)%item >= item1_mode_diags .AND.                          &
+        ukcaD1codes(n)%item <= item1_mode_diags+                               &
+                            nmax_mode_diags-1 .AND.                            &
+        ukcaD1codes(n)%item /= imdi) THEN
+      m=m+1
+
+      SELECT CASE(UkcaD1codes(n)%item)
+      CASE (item1_mode_diags+268) ! CDNC - NUC(sol)
+        mode_diags(:,:,:,m)=n_activated(:,:,:,1)
+      CASE (item1_mode_diags+269) ! CDNC - AIT(sol)
+        mode_diags(:,:,:,m)=n_activated(:,:,:,2)
+      CASE (item1_mode_diags+270)     ! CDNC - ACC(sol)
+        mode_diags(:,:,:,m)=n_activated(:,:,:,3)
+      CASE (item1_mode_diags+271)     ! CDNC - COR(sol)
+        mode_diags(:,:,:,m)=n_activated(:,:,:,4)
+      CASE (item1_mode_diags+272)     ! Smax %
+        mode_diags(:,:,:,m)=smaxpc(:,:,:)
+      CASE (item1_mode_diags+273)     ! cloud base
+        mode_diags(:,:,:,m)=cldbase(:,:,:)
+      CASE (item1_mode_diags+274)     ! sig_w [m/s]
+        mode_diags(:,:,:,m)=sigw(:,:,:)
+      CASE (item1_mode_diags+275)     ! liq cloud frac
+        mode_diags(:,:,:,m)=liq_cloud_frac(:,:,:)
+      CASE (item1_mode_diags+276)     ! total CDNC * liq cloud frac [m-3]
+        mode_diags(:,:,:,m)=cdncwt(:,:,:)
+      CASE (item1_mode_diags+277)     ! cloud flag
+        mode_diags(:,:,:,m)=REAL(cldflag(:,:,:))
+                       !Convert to REAL for averaging and diag output
+      CASE (item1_mode_diags+278)     ! total CDNC * cloud flag [m-3]
+        mode_diags(:,:,:,m)=cdncflag(:,:,:)
+      CASE (item1_mode_diags+279)     ! Smaxpc * cloud flag [%]
+        mode_diags(:,:,:,m)=smaxflag(:,:,:)
+      CASE (item1_mode_diags+280)     ! Wchar * cloud flag [m s-1]
+        mode_diags(:,:,:,m)=wcharflag(:,:,:)
+      CASE (item1_mode_diags+281)     ! Sigw * cloud flag [m s-1]
+        mode_diags(:,:,:,m)=sigwflag(:,:,:)
+      CASE (item1_mode_diags+282)     ! BL TKE * cloud flag [m2 s-2]
+        mode_diags(:,:,:,m)=tkeflag(:,:,:)
+      CASE (item1_mode_diags+283)     ! CCN at fixed S [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags(:,:,:,m)= n_ccn(:,:,:)
+        ELSE
+          mode_diags(:,:,:,m)=0.0
+        END IF !l_ukca_sfix
+      END SELECT
+
+    END IF
+
+  END DO
+END IF       ! l_ukca_mode_diags
+
+! Write 3D CCN and kappa diagnotics
+IF (l_ukca_mode_diags) THEN ! fill 3D array
+  m=0
+  DO n=1,Nukca_D1items
+    IF (ukcaD1codes(n)%section == stashcode_glomap_sec .AND.                   &
+        ukcaD1codes(n)%item >= item1_mode_CCN .AND.                            &
+        ukcaD1codes(n)%item <= item1_mode_CCN+                                 &
+                            nmax_mode_CCN-1 .AND.                              &
+        ukcaD1codes(n)%item /= imdi) THEN
+      m=m+1
+      SELECT CASE(UkcaD1codes(n)%item)
+
+        ! new added 3D ccn
+      CASE (item1_mode_CCN)     ! 3D CCN at S=0.1% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          !WRITE(valstr,'(G20.10)') item1_mode_CCN
+          !cmessage = 'Reached here, item1_mode_CCN = ' // TRIM(valstr)
+          !icode = 1
+          !CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,1)
+        ELSE
+          WRITE(valstr,'(G20.10)') item1_mode_CCN
+          !cmessage = 'Reached here,l_ukca_sfix = .false. and item1_mode_CCN = ' // TRIM(valstr)
+          !icode = 1
+          !CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN +1)     ! 3D CCN at S=0.15% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,2)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN +2)     ! 3D CCN at S=0.2% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,3)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN +3)     ! 3D CCN at S=0.25% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,4)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN +4)     ! 3D CCN at S=0.3% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,5)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+5)     ! 3D CCN at S=0.35% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,6)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+6)     ! 3D CCN at S=0.4% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,7)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+7)     ! 3D CCN at S=0.45% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,8)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+8)     ! 3D CCN at S=0.5% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,9)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+9)     ! 3D CCN at S=0.6% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,10)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+10)     ! 3D CCN at S=0.7% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,11)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+11)     ! 3D CCN at S=0.8% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,12)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+12)     ! 3D CCN at S=0.9% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,13)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+13)     ! 3D CCN at S=1.0% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,14)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+      CASE (item1_mode_CCN+14)     ! 3D CCN at S=1.2% [m-3]
+        IF (glomap_config%l_ukca_sfix) THEN
+          mode_diags_CCN(:,:,:,m)= n_ccn_3d(:,:,:,15)
+        ELSE
+          mode_diags_CCN(:,:,:,m)=0.0
+        END IF !L_ukca_sfix
+
+        ! new added kappa
+      CASE (item1_mode_CCN+15)     ! kappa (NUC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,1),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+16)     ! kappa (AIT SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,2),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+17)     ! kappa (ACC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,3),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+18)     ! kappa  (COR SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,4),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+19)     ! kappa  (AIT INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,5),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+20)     ! kappa  (ACC INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,6),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+21)     ! kappa  (COR INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(kappao(:,:,7),[row_length,rows,model_levels])
+
+        ! Independent saving of Standard Kohler parameters
+      CASE (item1_mode_CCN+22)     ! A parameter (same for all modes)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpa(:,:,1),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+23)     ! B parameter (NUC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,1),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+24)     ! B parameter (AIT SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,2),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+25)     ! B parameter (ACC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,3),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+26)     ! B parameter (COR SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,4),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+27)     ! B parameter (AIT INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,5),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+28)     ! B parameter (ACC INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,6),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+29)     ! B parameter (COR INS)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(skpb(:,:,7),[row_length,rows,model_levels])
+
+        ! Critical supersaturation diagnostics
+      CASE (item1_mode_CCN+30)     ! Crit supersat (NUC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(scrit(:,:,1),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+31)     ! Crit supersat (AIT SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(scrit(:,:,2),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+32)     ! Crit supersat (ACC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(scrit(:,:,3),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+33)     ! Crit supersat (COR SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(scrit(:,:,4),[row_length,rows,model_levels])
+
+        ! Critical radius diagnostics
+      CASE (item1_mode_CCN+34)     ! Crit radius (NUC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(crad(:,:,1),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+35)     ! Crit radius (AIT SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(crad(:,:,2),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+36)     ! Crit radius (ACC SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(crad(:,:,3),[row_length,rows,model_levels])
+      CASE (item1_mode_CCN+37)     ! Crit radius (COR SOL)
+        mode_diags_CCN(:,:,:,m)=RESHAPE(crad(:,:,4),[row_length,rows,model_levels])
+
+      !TODO: we'll need to add the height_above_CB, but can't do it in the same
+      ! way as the others, as we have an extra dimension (representing the nw updraft bins)
+      CASE (item1_mode_CCN+38)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,1)
+      CASE (item1_mode_CCN+39)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,2)
+      CASE (item1_mode_CCN+40)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,3)
+      CASE (item1_mode_CCN+41)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,4)
+      CASE (item1_mode_CCN+42)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,5)
+      CASE (item1_mode_CCN+43)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,6)
+      CASE (item1_mode_CCN+44)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,7)
+      CASE (item1_mode_CCN+45)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,8)
+      CASE (item1_mode_CCN+46)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,9)
+      CASE (item1_mode_CCN+47)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,10)
+      CASE (item1_mode_CCN+48)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,11)
+      CASE (item1_mode_CCN+49)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,12)
+      CASE (item1_mode_CCN+50)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,13)
+      CASE (item1_mode_CCN+51)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,14)
+      CASE (item1_mode_CCN+52)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,15)
+      CASE (item1_mode_CCN+53)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,16)
+      CASE (item1_mode_CCN+54)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,17)
+      CASE (item1_mode_CCN+55)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,18)
+      CASE (item1_mode_CCN+56)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,19)
+      CASE (item1_mode_CCN+57)
+        mode_diags_CCN(:,:,:,m)=height_above_CB_3d(:,:,:,20)
+
+      CASE (item1_mode_CCN+58)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,1)
+      CASE (item1_mode_CCN+59)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,2)
+      CASE (item1_mode_CCN+60)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,3)
+      CASE (item1_mode_CCN+61)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,4)
+      CASE (item1_mode_CCN+62)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,5)
+      CASE (item1_mode_CCN+63)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,6)
+      CASE (item1_mode_CCN+64)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,7)
+      CASE (item1_mode_CCN+65)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,8)
+      CASE (item1_mode_CCN+66)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,9)
+      CASE (item1_mode_CCN+67)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,10)
+      CASE (item1_mode_CCN+68)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,11)
+      CASE (item1_mode_CCN+69)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,12)
+      CASE (item1_mode_CCN+70)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,13)
+      CASE (item1_mode_CCN+71)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,14)
+      CASE (item1_mode_CCN+72)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,15)
+      CASE (item1_mode_CCN+73)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,16)
+      CASE (item1_mode_CCN+74)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,17)
+      CASE (item1_mode_CCN+75)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,18)
+      CASE (item1_mode_CCN+76)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,19)
+      CASE (item1_mode_CCN+77)
+        mode_diags_CCN(:,:,:,m)=nactw_3d(:,:,:,20)
+      
+      CASE (item1_mode_CCN+78)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,1)
+      CASE (item1_mode_CCN+79)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,2)
+      CASE (item1_mode_CCN+80)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,3)
+      CASE (item1_mode_CCN+81)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,4)
+      CASE (item1_mode_CCN+82)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,5)
+      CASE (item1_mode_CCN+83)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,6)
+      CASE (item1_mode_CCN+84)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,7)
+      CASE (item1_mode_CCN+85)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,8)
+      CASE (item1_mode_CCN+86)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,9)
+      CASE (item1_mode_CCN+87)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,10)
+      CASE (item1_mode_CCN+88)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,11)
+      CASE (item1_mode_CCN+89)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,12)
+      CASE (item1_mode_CCN+90)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,13)
+      CASE (item1_mode_CCN+91)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,14)
+      CASE (item1_mode_CCN+92)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,15)
+      CASE (item1_mode_CCN+93)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,16)
+      CASE (item1_mode_CCN+94)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,17)
+      CASE (item1_mode_CCN+95)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,18)
+      CASE (item1_mode_CCN+96)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,19)
+      CASE (item1_mode_CCN+97)
+        mode_diags_CCN(:,:,:,m)=smaxw_3d(:,:,:,20)
+      
+      END SELECT
+    END IF
+  END DO
+END IF        !L-ukca_mode_diags
 
 first=.FALSE.
 
@@ -1414,3 +2107,4 @@ IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 END SUBROUTINE gc_activate_calc_updraft_velocity
 
 END MODULE ukca_activate_mod
+

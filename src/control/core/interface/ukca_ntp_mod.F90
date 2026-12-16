@@ -677,6 +677,10 @@ USE asad_mod, ONLY: nadvt, O1D_in_ss, O3P_in_ss
 USE ukca_config_specification_mod, ONLY: ukca_config, glomap_config,           &
                                          i_ukca_activation_arg,                &
                                          i_ukca_activation_jones,              &
+                                         i_ukca_activation_BN2010,             &
+                                         i_ukca_activation_MN2014,             &
+                                         i_ukca_activation_parsec,             &
+                                         i_ukca_activation_ghosh,              &
                                          int_method_be_explicit,               &
                                          glomap_variables
 
@@ -898,15 +902,23 @@ ELSE
     ! CDNC prognostics - If CDNC is calculated
   CASE (fldname_cdnc)
     ntp_req =                                                                  &
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg)   .OR. &
       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_jones) .OR. &
-      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg)
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec) .OR.&
+      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh)
 
     ! The total number concentration of activated aerosol
   CASE (fldname_n_activ_sum)
     ntp_req =                                                                  &
       ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_jones) .OR.&
-       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg)) .AND.&
-      glomap_config%l_ntpreq_n_activ_sum
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .OR.  &
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh))    &
+        .AND. glomap_config%l_ntpreq_n_activ_sum
 
     ! The heterogeneous loss rates are on if l_ukca_trophet
     ! is true
