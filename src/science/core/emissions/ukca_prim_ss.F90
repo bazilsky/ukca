@@ -400,8 +400,8 @@ DO jv = 1,nbins
       aer_num_primss(:,:,1,modemt) =                                           &
           aer_num_primss(:,:,1,modemt) + deln_mflux(:,:)
 
-      IF (jv == 10) THEN
-         ! Add geo-eng emissions to bin 10
+      IF (jv == 8) THEN
+         ! Add geo-eng emissions to bin 8
          aer_mas_primss(:,:,1,modemt) = aer_mas_primss(:,:,1,modemt)   &
                                       + GE_ss_flux(:,:)
          aer_num_primss(:,:,1,modemt) = aer_num_primss(:,:,1,modemt)   &
