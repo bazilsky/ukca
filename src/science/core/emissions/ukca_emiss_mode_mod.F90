@@ -38,7 +38,6 @@ MODULE ukca_emiss_mode_mod
 
 USE ukca_mode_setup,     ONLY: nmodes, cp_bc, cp_oc, cp_su, cp_mp
 
-USE ukca_emiss_struct_mod, ONLY:  maxlen_emiss_var_name
 
 USE ukca_config_specification_mod, ONLY: glomap_config, glomap_variables,      &
                                          i_suss_4mode,                         &
@@ -159,7 +158,7 @@ REAL, INTENT(OUT), OPTIONAL :: mode_stdev_out(nmodes)  ! units = 1
 ! logical avoids duplicating the warnings: it is only true for the first call
 ! from ukca_emiss_init.
 
-CHARACTER (LEN=maxlen_emiss_var_name), INTENT(IN), OPTIONAL :: vert_fact
+CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: vert_fact
 
 LOGICAL, INTENT(IN), OPTIONAL :: lwarn_mismatch
 
@@ -360,17 +359,15 @@ END SELECT
 ! Set mode_frac for all OM, BC species using central oc/bcfracem.
 SELECT CASE(TRIM(tracer_name))
 CASE ('OM_fossil', 'OM_biofuel')
-  icp = cp_oc
+  icp = this_cp_oc
   mode_frac(:) = fracocem(:)
 CASE ('BC_fossil', 'BC_biofuel')
-  icp = cp_bc
+  icp = this_cp_bc
   mode_frac(:) = fracbcem(:)
 CASE ('BC_biomass')
-  icp = cp_bc
+  icp = this_cp_bc
   IF (PRESENT(vert_fact)) THEN
-     !print*,'BTJ1. vert_fact in BC_biomass is #', vert_fact(1:10),'#'
      IF (vert_fact(1:11) == 'stratos_inj') THEN
-        !print*,'BTJ2. Yes I am setting mode_frac to fracbbem for BC_biomass'
         mode_frac(:) = fracbbem(:)
         mode_diam(:) = 150.0
         mode_stdev(:) = 1.59 
@@ -378,14 +375,12 @@ CASE ('BC_biomass')
         mode_frac(:) = fracbcem(:)
      END IF
   ELSE
-     !print*,'BTJ1. vert_fact was not present for BC_biomass in ukca_def_mode_emiss'
      mode_frac(:) = fracbcem(:)
   END IF
 CASE('OM_biomass')
-  icp = cp_oc
+  icp = this_cp_oc
   IF (PRESENT(vert_fact)) THEN
      IF (vert_fact(1:11) == 'stratos_inj') THEN
-        !print*,'BTJ3. Yes I am setting mode_frac to fracbbem for OM_biomass'
         mode_frac(:) = fracbbem(:)
         mode_diam(:) = 150.0
         mode_stdev(:) = 1.59

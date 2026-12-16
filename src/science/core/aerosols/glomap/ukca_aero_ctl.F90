@@ -300,7 +300,7 @@ INTEGER, INTENT(IN) :: wetox_in_aer      ! 0 external, 1 internal
 
 REAL, INTENT(IN) :: dtc                                  ! timestep(s)
 REAL, INTENT(IN) :: pres(row_length, rows, model_levels) ! pressure
-REAL, INTENT(IN) :: r_troposphere(row_length,rows,model_levels) ! pressure
+REAL, INTENT(IN) :: r_troposphere(row_length,rows,model_levels) ! 1=trop, 0=strat
 REAL, INTENT(IN) :: temp(row_length, rows, model_levels) ! temperature
 REAL, INTENT(IN) :: q(row_length, rows, model_levels)    ! sp humidity
 REAL, INTENT(IN) :: rh3d(row_length, rows, model_levels) ! rh (frac)

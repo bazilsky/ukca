@@ -1941,7 +1941,7 @@ LOGICAL, INTENT(OUT) :: lmode_emiss(nmodes)
 INTEGER, INTENT(OUT) :: nlev  ! Number of levels emission is applied to
 INTEGER, INTENT(OUT) :: icp   ! Aerosol component emission is applied to
 
-CHARACTER (LEN=maxlen_emiss_var_name), INTENT(IN), OPTIONAL :: vert_fact
+CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: vert_fact
 
 ! Mass (kg/m2/s) and particle volume (nm3/m2/s) emissions for an individual mode
 REAL :: modemass(row_length, rows, model_levels)

@@ -3039,6 +3039,7 @@ glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0,0.0]
 
 ! Fractions of primary BC/POM emissions to go to each mode at emission
 ! (emit into insoluble Aitken for this setup).
+glomap_variables_local%fracbbem=[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0]
 glomap_variables_local%fracbcem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
 glomap_variables_local%fracocem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
 
