@@ -687,6 +687,11 @@ ELSE IF (nwbins==1) THEN
     zwpdf(:,:,:)=1.0
     ! set the updraft velocity to the characteristic updraft velocity
     zwarr(:,:,1)=zwchar(:,:)
+  CASE DEFAULT
+    WRITE(cmessage,'(A,I0)') 'Invalid value of i_ukca_constvertvel: ',      &
+                             glomap_config%i_ukca_constvertvel
+    icode = 1
+    CALL ereport(Modulename//':'//RoutineName,icode,cmessage)
   END SELECT
 ELSE
   WRITE(umMessage,'(A,I0,A)') 'Invalid value of NWBINS: ',                     &
