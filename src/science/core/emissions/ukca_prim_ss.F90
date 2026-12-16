@@ -123,6 +123,9 @@ USE ukca_constants,                 ONLY: pi
 USE ukca_config_constants_mod,      ONLY: avogadro, boltzmann
 
 USE atm_fields_mod,                 ONLY: user_anc1
+USE stash_array_mod,                ONLY: stindex
+USE submodel_mod,                   ONLY: atmos_im
+USE um_stashcode_mod,               ONLY: stashcode_user_anc_sing1
 USE ukca_mode_setup,                ONLY: cp_cl, nmodes
 
 USE ukca_config_specification_mod,  ONLY: glomap_config, glomap_variables,     &
@@ -270,8 +273,17 @@ END DO
 !  this routine (the resulting variable aer_mas_primss will be converted
 !  back to kg[NaCl] m-2 sec-1 in the calling routine ukca_emiss_ctl_mod.F90
 !  immediately after the return from the call to this routine).
-GE_ss_flux(:, :) = RESHAPE(user_anc1, (/row_length, rows/))       &
-                   * (1.0-seaice_frac(:, :)) * (mm_da / 0.05844)
+IF (glomap_config%l_ukca_mcb_ss_emiss) THEN
+  ! User ancillary 1 (s0 i301) must be in D1
+  IF (stindex(1,stashcode_user_anc_sing1,0,atmos_im) == 0) THEN
+    cmessage = 'l_ukca_mcb_ss_emiss=.true. but user ancillary 1 '//           &
+               '(s0 i301) is not available'
+    errcode = 1
+    CALL ereport('ukca_prim_ss',errcode,cmessage)
+  END IF
+  GE_ss_flux(:, :) = RESHAPE(user_anc1, (/row_length, rows/))       &
+                     * (1.0-seaice_frac(:, :)) * (mm_da / 0.05844)
+END IF
 
 ! Determine the scaling factor for emission of sea salt
 IF (glomap_config%l_ukca_scale_sea_salt_ems) THEN
@@ -400,7 +412,7 @@ DO jv = 1,nbins
       aer_num_primss(:,:,1,modemt) =                                           &
           aer_num_primss(:,:,1,modemt) + deln_mflux(:,:)
 
-      IF (jv == 8) THEN
+      IF (jv == 8 .AND. glomap_config%l_ukca_mcb_ss_emiss) THEN
          ! Add geo-eng emissions to bin 8
          aer_mas_primss(:,:,1,modemt) = aer_mas_primss(:,:,1,modemt)   &
                                       + GE_ss_flux(:,:)

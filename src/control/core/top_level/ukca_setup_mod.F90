@@ -218,6 +218,7 @@ SUBROUTINE ukca_setup(error_code,                                              &
                       l_impc_scav,                                             &
                       l_dust_mp_slinn_impc_scav,                               &
                       l_ukca_primss,                                           &
+                      l_ukca_mcb_ss_emiss,                                     &
                       l_ukca_primsu,                                           &
                       l_ukca_primdu,                                           &
                       l_ukca_primbcoc,                                         &
@@ -557,6 +558,7 @@ LOGICAL, OPTIONAL, INTENT(IN) :: l_cv_rainout
 LOGICAL, OPTIONAL, INTENT(IN) :: l_impc_scav
 LOGICAL, OPTIONAL, INTENT(IN) :: l_dust_mp_slinn_impc_scav
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_primss
+LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_mcb_ss_emiss
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_primsu
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_primdu
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_primbcoc
@@ -1450,6 +1452,10 @@ IF (ukca_config%l_ukca_mode) THEN
       END IF
 
     END IF
+
+    ! MCB sea-salt emissions from user ancillary 1
+    IF (PRESENT(l_ukca_mcb_ss_emiss))                                         &
+      glomap_config%l_ukca_mcb_ss_emiss = l_ukca_mcb_ss_emiss
 
     ! Nitrate emissions configuration
     IF (PRESENT(l_ukca_fine_no3_prod))                                         &

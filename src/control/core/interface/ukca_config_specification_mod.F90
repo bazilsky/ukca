@@ -467,6 +467,8 @@ TYPE :: glomap_config_spec_type
 
   ! -- GLOMAP emissions configuration options --
   LOGICAL :: l_ukca_primss             ! True for primary sea-salt emissions
+  LOGICAL :: l_ukca_mcb_ss_emiss       ! True to add MCB sea-salt emissions
+                                       ! from user ancillary 1 (s0 i301)
   LOGICAL :: l_ukca_primsu             ! True for primary sulphate emissions
   LOGICAL :: l_ukca_primdu             ! True for primary dust emissions
   LOGICAL :: l_ukca_primbcoc           ! True for primary BC/OC emissions
@@ -1028,6 +1030,7 @@ glomap_config%l_dust_mp_slinn_impc_scav = .FALSE.
 
 ! -- GLOMAP emissions configuration options --
 glomap_config%l_ukca_primss = .FALSE.
+glomap_config%l_ukca_mcb_ss_emiss = .FALSE.
 glomap_config%l_ukca_primsu = .FALSE.
 glomap_config%l_ukca_primdu = .FALSE.
 glomap_config%l_ukca_primbcoc = .FALSE.
@@ -1221,6 +1224,7 @@ SUBROUTINE ukca_get_config(                                                    &
    l_aero_rainout, l_cv_rainout,                                               &
    l_impc_scav, l_dust_mp_slinn_impc_scav,                                     &
    l_ukca_primss, l_ukca_primsu, l_ukca_primdu, l_ukca_primbcoc,               &
+   l_ukca_mcb_ss_emiss,                                                        &
    l_ukca_prim_moc, l_bcoc_bf, l_bcoc_bm, l_bcoc_ff,                           &
    l_ukca_scale_biom_aer_ems,                                                  &
    l_ukca_fine_no3_prod,                                                       &
@@ -1454,6 +1458,7 @@ LOGICAL, OPTIONAL, INTENT(OUT) :: l_cv_rainout
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_impc_scav
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_dust_mp_slinn_impc_scav
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_primss
+LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_mcb_ss_emiss
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_primsu
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_primdu
 LOGICAL, OPTIONAL, INTENT(OUT) :: l_ukca_primbcoc
@@ -1789,6 +1794,8 @@ IF (PRESENT(l_dust_mp_slinn_impc_scav))                                        &
 
 ! -- GLOMAP emissions configuration options --
 IF (PRESENT(l_ukca_primss)) l_ukca_primss = glomap_config%l_ukca_primss
+IF (PRESENT(l_ukca_mcb_ss_emiss))                                             &
+  l_ukca_mcb_ss_emiss = glomap_config%l_ukca_mcb_ss_emiss
 IF (PRESENT(l_ukca_primsu)) l_ukca_primsu = glomap_config%l_ukca_primsu
 IF (PRESENT(l_ukca_primdu)) l_ukca_primdu = glomap_config%l_ukca_primdu
 IF (PRESENT(l_ukca_primbcoc)) l_ukca_primbcoc = glomap_config%l_ukca_primbcoc
