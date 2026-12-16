@@ -384,6 +384,10 @@ USE ukca_config_specification_mod, ONLY: ukca_config_spec_type,                &
                                          i_strat_lbc_env,                      &
                                          i_strat_lbc_off,                      &
                                          i_ukca_activation_arg,                &
+                                         i_ukca_activation_BN2010,             &
+                                         i_ukca_activation_MN2014,             &
+                                         i_ukca_activation_parsec,             &
+                                         i_ukca_activation_ghosh,              &
                                          i_light_param_ext,                    &
                                          i_light_param_off,                    &
                                          i_top_bc,                             &
@@ -1290,7 +1294,11 @@ IF (ukca_config%l_environ_rel_humid) THEN
     IF (n <= n_max) fld_names(n) = fldname_rel_humid_frac_clr
   END IF
   ! Saturation vapour pressure is required if the Activate scheme is used
-  IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) THEN
+  IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg .OR.     &
+      glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010 .OR.  &
+      glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014 .OR.  &
+      glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec .OR.  &
+      glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh) THEN
     n = n + 1
     IF (n <= n_max) fld_names(n) = fldname_qsvp
   END IF
@@ -1432,7 +1440,11 @@ END IF
 ! Vertical component of wind speed and TKE are required for the Activate scheme
 ! Note: TKE is assumed to be unavailable at the top boundary layer level
 ! (as is the case in the UM parent model)
-IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) THEN
+IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg .OR.       &
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010 .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014 .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh) THEN
   n = n + 1
   IF (n <= n_max) fld_names(n) = fldname_vertvel
   n = n + 1

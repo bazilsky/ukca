@@ -47,6 +47,7 @@ INTEGER, SAVE   :: n_nonchem_tracers     ! No. tracers non-chemistry
 INTEGER, SAVE   :: n_chem_emissions      ! No. emissions for chemistry
 INTEGER, SAVE   :: nmax_strat_fluxdiags  ! Max no strat flux diags
 INTEGER, SAVE   :: nmax_mode_diags       ! Max no MODE diags
+INTEGER, SAVE   :: nmax_mode_CCN         ! Max no MODE 3-D CCN
 INTEGER, SAVE   :: nr_therm              ! No. thermal reactions
 INTEGER, SAVE   :: nr_phot               ! No. photolytic reactions
 
@@ -98,6 +99,7 @@ IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 !     Set max fluxdiags to zero initially
 nmax_strat_fluxdiags = 0
 nmax_mode_diags      = 0
+nmax_mode_CCN        = 0
 n_nonchem_tracers    = 0
 
 ! Initialise LBC arrays used in emiss_ctl
@@ -544,6 +546,7 @@ IF (ukca_config%l_ukca_mode) THEN
   n_mode_emissions = 0          ! See aerosol chemistry section
   ! n_mode_tracers is now calculated in UKCA_INIT
   nmax_mode_diags  = 359
+  nmax_mode_CCN    = 98
 ELSE
   n_mode_emissions = 0
 END IF

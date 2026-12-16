@@ -59,6 +59,7 @@ USE parkind1, ONLY: jprb, jpim
 USE umPrintMgr, ONLY: umPrint, umMessage
 USE ukca_constants, ONLY: pi
 USE ukca_config_constants_mod, ONLY: avogadro, rho_so4
+USE ereport_mod, ONLY: ereport
 
 IMPLICIT NONE
 
@@ -272,6 +273,9 @@ TYPE :: glomap_variables_type
   ! Mass density of components (kg m^-3)
   REAL, ALLOCATABLE :: rhocomp(:)
 
+  ! Kappa of components
+  REAL, ALLOCATABLE :: kappacomp(:)
+
   ! Number of dissociating ions in soluble components
   REAL, ALLOCATABLE :: no_ions(:)
 
@@ -292,6 +296,8 @@ TYPE :: glomap_variables_type
 
 END TYPE glomap_variables_type
 
+! Error reporting variables
+INTEGER, PRIVATE :: errorstatus
 
 ! =============================================================================
 
@@ -414,6 +420,12 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+! Kappa of components - modified by Emanuele Tovazzi by using Schmale et al., 2018
+! kappa values for h2so4 and nacl. In order to be consistent with this values
+! Kappa-Kohler theory is switched on, be sure to use no_ions=(/2.24,...) and
+! a consistent soluble_choice vector.
+glomap_variables_local%kappacomp=(/0.73,0.0,0.2,1.5,0.0,0.2/)
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -479,6 +491,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+! From correspondence wth Hamish Gordon, University of Leeds below values are more consistent.
+! For further information on impact of changing these coefficients contact D. Partridge, University of Exeter
+! Kappa-Kohler, all straight from Petters & Kreidenweis, assuming kappa-OC=0.2.
+! glomap_variables_local%no_ions(1:ncp)=(/2.24,0.0,0.12,3.0,0.0,1.12/) !TODO: uncomment this line later
+! TODO: overwriting glomap_variables_local%no_ions. Need to work out what switch configuration should force this.
 
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
 glomap_variables_local%fracocem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -619,6 +637,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp=(/0.73,0.0,0.2,1.5,0.0,0.2/)
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -683,6 +703,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!no_ions=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=(/2.24,0.0,0.12,3.0,0.0,1.12/)
+! TODO: uncomment this line later
+! TODO: again we are overwriting a glomap member.
+! Need to work out what switch configuration switches this.
 
 !
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -823,6 +849,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp)=(/0.73,0.0,0.2,1.5,0.0,0.2/)
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -887,6 +915,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!no_ions=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=(/2.24,0.0,0.12,3.0,0.0,1.12/)
+! TODO: uncomment this line later
+! TODO: again, we are overwriting glomap member.
+! Need to check what switch configuration wants this
 
 !
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -1028,6 +1062,9 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp)=(/0.73,0.0,0.2,1.5,0.0,0.2/)
+!TODO: overwriting glomap member again, need to check
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -1092,6 +1129,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+! number of dissociating ions in soluble components
+! glomap_variables_local%no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+! glomap_variables_local%no_ions=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=(/2.24,0.0,0.12,3.0,0.0,1.12/)
+! TODO: uncomment this line later
+! TODO: overwriting glomap member again, need to check
 
 !
 glomap_variables_local%fracbcem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
@@ -1233,6 +1276,9 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp)=[0.73,0.0,0.2,1.5,0.0,0.2]
+! TODO: overwriting glomap variable again
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -1297,6 +1343,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+! glomap_variables_local%no_ions(1:ncp)=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=[2.24,0.0,0.12,3.0,0.0,1.12]
+! TODO: uncomment this line later
+! TODO: overwriting glomap again, need to work out switch configuration to
+! allow this
 
 !
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -1439,6 +1491,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp)=[0.73,0.0,0.2,1.5,0.0,0.2]
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -1503,6 +1557,11 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!glomap_variables_local%no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!glomap_variables_local%no_ions=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=[2.24,0.0,0.12,3.0,0.0,1.12]
+! TODO: uncomment this line later
+! TODO: need to work out switch configration to want overwrite glomap no_ions
 
 !
 glomap_variables_local%fracbcem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
@@ -1643,6 +1702,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp) = [0.73,0.0,0.2,1.5,0.0,0.2]
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -1707,6 +1768,11 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!glomap_variables_local%no_ions=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!glomap_variables_local%no_ions=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=(/2.24,0.0,0.12,3.0,0.0,1.12/)
+! TODO: uncomment this line later
+! TODO: need to work out what switch configration wants this
 
 !
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -1848,6 +1914,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp) = (/0.73,0.0,0.2,1.5,0.0,0.2/)
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -1912,6 +1980,11 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+!glomap_variables_local%no_ions(1:ncp)=(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!glomap_variables_local%no_ions(1:ncp)=(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp)=[2.24,0.0,0.12,3.0,0.0,1.12]
+! TODO: uncomment this line later
+! TODO: overwrite, need to work ot what switch configuration should activate this
 
 !
 glomap_variables_local%fracbcem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
@@ -2052,6 +2125,8 @@ glomap_variables_local%mm(1:ncp)=[0.098,0.012,0.0168,0.05844,0.100,0.0168]
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
 
+glomap_variables_local%kappacomp(1:ncp) = [0.73,0.0,0.2,1.5,0.0,0.2]
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -2116,6 +2191,12 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0]
 END IF
+! number of dissociating ions in soluble components
+! glomap_variables_local%no_ions(1:ncp)(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!glomap_variables_local%no_ions(1:ncp)(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp) = [2.24,0.0,0.12,3.0,0.0,1.12]
+! TODO: uncomment this line later
+! TODO: work out what switch configuration should activate this
 
 !
 glomap_variables_local%fracbcem=[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0]
@@ -2279,6 +2360,10 @@ glomap_variables_local%mm(1:ncp)=                                              &
 glomap_variables_local%rhocomp(1:ncp) =                                        &
        [1769.0, 1500.0, 1500.0, 1600.0, 2650.0, 1500.0, 1500.0, 1600.0, 1769.0]
 !       h2so4   bc      oc      nacl    dust    so      no3     nano3   nh4
+errorstatus = 71
+CALL ereport(RoutineName, errorstatus, 'PaulBowen: kappacomp and no_ions have not been set yet')
+! throwing error, kappacomp and no_ions have not been sorted out here.
+! Prevent calling of this subroutine.
 
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
@@ -2350,6 +2435,7 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0,2.0,2.0,2.0]
 END IF
+!TODO: should no_ions be overwritten like we have for the others? PB TO INVESTIGATE
 
 ! Fractions of primary BC/POM emissions to go to each mode at emission
 ! (emit into insoluble Aitken for this setup).
@@ -2502,6 +2588,11 @@ glomap_variables_local%mm(1:ncp)=                                              &
 ! Mass density of components (kg m^-3)
 glomap_variables_local%rhocomp(1:ncp) =                                        &
                                     [1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
+! Kappa of components - modified by Emanuele Tovazzi by using Schmale et al., 2018
+! kappa values for h2so4 and nacl. In order to be consistent with this values
+! Kappa-Kohler theory is switched on, be sure to use no_ions=(/2.24,...) and
+! a consistent soluble_choice vector.
+glomap_variables_local%kappacomp=(/0.73,0.0,0.2,1.5,0.0,0.2/)
 
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
@@ -2571,6 +2662,13 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,0.0,0.0,0.0]
 END IF
+! number of dissociating ions in soluble components
+! glomap_variables_local%no_ions(1:ncp)(/3.0,0.0,0.0,2.0,0.0,0.0/)
+!glomap_variables_local%no_ions(1:ncp)(/1.88,0.0,0.12,2.57,0.0,0.0/)
+! glomap_variables_local%no_ions(1:ncp) = [2.24,0.0,0.12,3.0,0.0,1.12]
+! TODO: uncomment this line later
+! TODO: work out what switch configuration should activate this
+
 !
 glomap_variables_local%fracbcem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
 glomap_variables_local%fracocem=[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0]
@@ -2734,6 +2832,20 @@ glomap_variables_local%rhocomp(1:ncp) =                                        &
        [1769.0, 1500.0, 1500.0, 1600.0, 2650.0, 1500.0, 1500.0, 1600.0, 1769.0]
 !       h2so4   bc      oc      nacl    dust    so      no3     nano3   nh4
 
+! Mass density of components (kg m^-3)
+glomap_variables_local%rhocomp(1:ncp) =                                        &
+[1769.0,1500.0,1500.0,1600.0,2650.0,1500.0]
+! Kappa of components - modified by Emanuele Tovazzi by using Schmale et al., 2018
+! kappa values for h2so4 and nacl. In order to be consistent with this values
+! Kappa-Kohler theory is switched on, be sure to use no_ions=(/2.24,...) and
+! a consistent soluble_choice vector.
+glomap_variables_local%kappacomp=(/0.73,0.0,0.2,1.5,0.0,0.2,-9.9,-9.9,-9.9/)
+
+errorstatus = 71
+CALL ereport(RoutineName, errorstatus, 'PaulBowen: kappacomp and no_ions have not been set yet')
+! throwing error, kappacomp and no_ions have not been sorted out here.
+! Prevent calling of this subroutine.
+
 ! Top mode for microphysics
 IF (l_dust_mp_ageing) THEN
   glomap_variables_local%topmode = nmodes
@@ -2803,6 +2915,7 @@ ELSE IF (l_fix_ukca_hygroscopicities_in) THEN
 ELSE
   glomap_variables_local%no_ions(1:ncp)=[3.0,0.0,0.0,2.0,0.0,0.0,2.0,2.0,2.0]
 END IF
+!FIXME: should we be overwriting this no_ions as well? PB TO INVESTIGATE
 
 ! Fractions of primary BC/POM emissions to go to each mode at emission
 ! (emit into insoluble Aitken for this setup).
@@ -3083,6 +3196,8 @@ IF (.NOT. ALLOCATED(glomap_variables_local%mm))                                &
           ALLOCATE( glomap_variables_local%mm(ncp))
 IF (.NOT. ALLOCATED(glomap_variables_local%rhocomp))                           &
           ALLOCATE( glomap_variables_local%rhocomp(ncp))
+IF (.NOT. ALLOCATED(glomap_variables_local%kappacomp))                         &
+          ALLOCATE( glomap_variables_local%kappacomp(ncp))
 IF (.NOT. ALLOCATED(glomap_variables_local%no_ions))                           &
           ALLOCATE( glomap_variables_local%no_ions(ncp))
 IF (.NOT. ALLOCATED(glomap_variables_local%component_names))                   &

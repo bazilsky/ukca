@@ -66,6 +66,10 @@ USE ukca_config_specification_mod, ONLY:                                       &
   ukca_activation_off => i_ukca_activation_off,                                &
   ukca_activation_arg => i_ukca_activation_arg,                                &
   ukca_activation_jones => i_ukca_activation_jones,                            &
+  ukca_activation_BN2010 => i_ukca_activation_BN2010,                          &
+  ukca_activation_MN2014 => i_ukca_activation_MN2014,                          &
+  ukca_activation_parsec => i_ukca_activation_parsec,                          &
+  ukca_activation_ghosh => i_ukca_activation_ghosh,                            &
   ukca_light_param_off => i_light_param_off,                                   &
   ukca_light_param_pr => i_light_param_pr,                                     &
   ukca_light_param_luhar => i_light_param_luhar,                               &

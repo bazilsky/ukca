@@ -96,6 +96,7 @@ SUBROUTINE ukca_setup(error_code,                                              &
                       i_mode_bln_param_method,                                 &
                       i_mode_nucscav,                                          &
                       i_ukca_activation_scheme,                                &
+                      i_ukca_constvertvel,                                     &
                       i_ukca_nwbins,                                           &
                       i_ukca_tune_bc,                                          &
                       i_photol_scheme,                                         &
@@ -233,6 +234,7 @@ SUBROUTINE ukca_setup(error_code,                                              &
                       l_ntpreq_n_activ_sum,                                    &
                       l_ntpreq_dryd_nuc_sol,                                   &
                       l_ukca_sfix,                                             &
+                      l_ukca_kappa,                                            &
                       l_fix_neg_pvol_wat,                                      &
                       l_fix_ukca_impscav,                                      &
                       l_fix_nacl_density,                                      &
@@ -312,6 +314,8 @@ USE ukca_config_specification_mod, ONLY: init_ukca_configuration,              &
     i_age_reset_by_level, i_age_reset_by_height, i_strat_lbc_off,              &
     i_light_param_off, i_light_param_pr,                                       &
     i_top_none, i_top_bc, i_ukca_activation_off, i_ukca_activation_arg,        &
+    i_ukca_activation_BN2010, i_ukca_activation_MN2014,                        &
+    i_ukca_activation_parsec, i_ukca_activation_ghosh,                         &
     i_dms_flux_off,                                                            &
     l_ukca_config_available,                                                   &
     template_proc_bl_tracer_mix, bl_tracer_mix,                                &
@@ -425,6 +429,7 @@ INTEGER, OPTIONAL, INTENT(IN) :: i_mode_setup
 INTEGER, OPTIONAL, INTENT(IN) :: i_mode_bln_param_method
 INTEGER, OPTIONAL, INTENT(IN) :: i_mode_nucscav
 INTEGER, OPTIONAL, INTENT(IN) :: i_ukca_activation_scheme
+INTEGER, OPTIONAL, INTENT(IN) :: i_ukca_constvertvel
 INTEGER, OPTIONAL, INTENT(IN) :: i_ukca_nwbins
 INTEGER, OPTIONAL, INTENT(IN) :: i_ukca_tune_bc
 INTEGER, OPTIONAL, INTENT(IN) :: i_primss_method
@@ -565,6 +570,7 @@ LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_radaer
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ntpreq_n_activ_sum
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ntpreq_dryd_nuc_sol
 LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_sfix
+LOGICAL, OPTIONAL, INTENT(IN) :: l_ukca_kappa
 LOGICAL, OPTIONAL, INTENT(IN) :: l_fix_neg_pvol_wat
 LOGICAL, OPTIONAL, INTENT(IN) :: l_fix_ukca_impscav
 LOGICAL, OPTIONAL, INTENT(IN) :: l_fix_nacl_density
@@ -1449,7 +1455,10 @@ IF (ukca_config%l_ukca_mode) THEN
 
     glomap_config%i_ukca_activation_scheme = i_ukca_activation_off
     IF (PRESENT(i_ukca_activation_scheme))                                     &
-    glomap_config%i_ukca_activation_scheme = i_ukca_activation_scheme
+      glomap_config%i_ukca_activation_scheme = i_ukca_activation_scheme
+
+    IF (PRESENT(i_ukca_constvertvel))                                          &
+      glomap_config%i_ukca_constvertvel = i_ukca_constvertvel
 
     ! Activation scheme configuration
 
@@ -1462,13 +1471,19 @@ IF (ukca_config%l_ukca_mode) THEN
 
       ! Configuration specific to UKCA Activate
 
-      IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) THEN
+      IF ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .OR.&
+        (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010).OR.&
+        (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014).OR.&
+        (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec).OR.&
+        (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh))    &
+         THEN
 
         glomap_config%sigwmin = 0.01
 
         IF (PRESENT(i_ukca_nwbins)) glomap_config%i_ukca_nwbins = i_ukca_nwbins
         IF (PRESENT(sigwmin)) glomap_config%sigwmin = sigwmin
         IF (PRESENT(l_ukca_sfix)) glomap_config%l_ukca_sfix = l_ukca_sfix
+        IF (PRESENT(l_ukca_kappa)) glomap_config%l_ukca_kappa = l_ukca_kappa
 
       END IF
 
@@ -1509,7 +1524,11 @@ IF (ukca_config%l_ukca_mode) THEN
 
     ! Temporary logicals for UKCA Activate scheme
 
-    IF (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) THEN
+    IF ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg).OR.  &
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh))THEN
 
       glomap_config%l_fix_ukca_activate_pdf = .TRUE.
       glomap_config%l_fix_ukca_activate_vert_rep = .TRUE.
