@@ -282,7 +282,7 @@ IF (glomap_config%l_ukca_mcb_ss_emiss) THEN
     CALL ereport('ukca_prim_ss',errcode,cmessage)
   END IF
   GE_ss_flux(:, :) = RESHAPE(user_anc1, (/row_length, rows/))       &
-                     * (1.0-seaice_frac(:, :)) * (mm_da / 0.05844)
+                     * (1.0-seaice_frac(:, :)) * (mm_da / mm(cp_cl))
 END IF
 
 ! Determine the scaling factor for emission of sea salt

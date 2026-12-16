@@ -27,21 +27,9 @@
 !
 MODULE ukca_aero_ctl_mod
 
-USE ukca_um_legacy_mod, ONLY: stashcode_glomap_sec,                            &
-                              n_mode_diags,                                    &
-                              n_mode_CCN,                                      &
-                              nukca_d1items,                                   &
-                              ukcaD1codes,                                     &
-                              item1_mode_diags,                                &
-                              item1_mode_CCN,                                  &
-                              L_ukca_mode_diags,                               &
-                              item1_nitrate_diags, itemN_nitrate_diags,        &
-                              item1_dust3mode_diags, itemN_dust3mode_diags,    &
-                              log_v, rgas => r
 USE ukca_types_mod, ONLY: log_small, integer_32
 USE parkind1,   ONLY: jprb, jpim
 USE yomhook,    ONLY: lhook, dr_hook
-USE ukca_constants,        ONLY: pi
 
 IMPLICIT NONE
 
@@ -92,6 +80,7 @@ USE ukca_um_legacy_mod, ONLY: stashcode_glomap_sec,                            &
                               nukca_d1items,                                   &
                               ukcaD1codes,                                     &
                               item1_mode_diags, L_ukca_mode_diags,             &
+                              n_mode_CCN, item1_mode_CCN,                      &
                               item1_nitrate_diags, itemN_nitrate_diags,        &
                               item1_dust3mode_diags, itemN_dust3mode_diags,    &
                               item1_microplastic_diags,                        &
