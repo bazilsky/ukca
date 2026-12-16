@@ -339,6 +339,10 @@ USE ukca_config_specification_mod, ONLY:                                       &
                                  i_light_param_pr,                             &
                                  i_light_param_luhar,                          &
                                  i_ukca_activation_arg,                        &
+                                 i_ukca_activation_BN2010,                     &
+                                 i_ukca_activation_MN2014,                     &
+                                 i_ukca_activation_parsec,                     &
+                                 i_ukca_activation_ghosh,                      &
                                  i_top_BC,                                     &
                                  i_top_BC_H2O,                                 &
                                  i_du_2mode,                                   &
@@ -690,7 +694,11 @@ IF (ukca_config%l_deposition_jules .AND. .NOT. ukca_config%l_ukca_intdd) THEN
   CALL ereport(routinename,errcode,cmessage)
 END IF
 
-IF ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .AND.    &
+IF ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg .OR.      &
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010 .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014 .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec .OR.&
+        glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh).AND.&
     ((glomap_config%i_ukca_nwbins < 1) .OR.                                    &
      (glomap_config%i_ukca_nwbins > 20))) THEN
   cmessage = 'Cannot set i_ukca_nwbins less than one or greater than 20.'

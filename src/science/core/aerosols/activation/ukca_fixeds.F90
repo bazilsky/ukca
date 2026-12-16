@@ -44,7 +44,8 @@ CONTAINS
 SUBROUTINE ukca_fixeds(kbdim,                                                  &
                        pccn,    pn,      pxtm1,                                &
                        ptm1,    prdry,                                         &
-                       psfix,   nsfix              )
+                       psfix,   nsfix,                                         &
+                       kappalev, nkappa, zrc              )
 
 
 ! *aero_activ* calculates the number of activated aerosol
@@ -55,6 +56,8 @@ SUBROUTINE ukca_fixeds(kbdim,                                                  &
 ! -------
 ! Philip Stier, MPI-MET                  2002/2003
 ! Rosalind West, AOPP, Oxford            2008
+! Daniel Partridge & Emanuele Tovazzi,   2020
+! University of Exeter
 !
 ! Method:
 ! -------
@@ -74,6 +77,7 @@ SUBROUTINE ukca_fixeds(kbdim,                                                  &
 ! Abdul-Razzak et al., JGR, 103, D6, 6123-6131, 1998.
 ! Abdul-Razzak and Ghan, JGR, 105, D5, 6837-6844, 2000.
 ! Pruppacher and Klett, Kluewer Ac. Pub., 1997.
+! Petters and Kreidenweis, 2007, ACP, 7, 1961-1971, 2007.
 
 USE ukca_config_specification_mod, ONLY: glomap_variables,                     &
   glomap_config
@@ -91,6 +95,9 @@ USE ukca_config_constants_mod, ONLY: rmol,      & ! molar gas constant
 
 USE yomhook,               ONLY: lhook, dr_hook
 USE parkind1,              ONLY: jprb, jpim
+
+USE ereport_mod,              ONLY: ereport
+USE errormessagelength_mod,   ONLY: errormessagelength
 
 IMPLICIT NONE
 
@@ -111,6 +118,14 @@ REAL, INTENT(IN) :: pn (kbdim,nmodes)       ! aerosol number concentration
 REAL, INTENT(IN) :: pxtm1(kbdim,nmodes,glomap_variables%ncp)
 
 REAL, INTENT(OUT):: pccn(kbdim,nsfix)       ! number of activated particles
+
+REAL, INTENT(OUT) :: zrc(kbdim,nmodes)      ! Critical radius of a dry aerosol
+!                                           !  particle that becomes activated at
+!                                           !  the ambient radius of activation
+
+!--- Kappa Kohler
+REAL, INTENT(IN) :: kappalev(kbdim,nmodes)  ! Kappa coefficients for all modes at specific level
+LOGICAL, INTENT(IN) ::nkappa                ! switch for using on Kappa-Kohler theory
 
 !--- Local variables:
 
@@ -140,7 +155,7 @@ REAL :: zerf_ratio                 !
 REAL :: zsumtop(kbdim)             !
 REAL :: zsumbot(kbdim)             !
 
-REAL :: zrc(kbdim,nmodes)          ! Critical radius of a dry aerosol
+!REAL :: zrc(kbdim,nmodes)          ! Critical radius of a dry aerosol
 !                                        !  particle that becomes activated at
 !                                        !  the ambient radius of activation
 REAL :: zmasssum(kbdim,nmodes)
@@ -165,6 +180,11 @@ INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
 REAL(KIND=jprb)               :: zhook_handle
 
 CHARACTER(LEN=*), PARAMETER :: RoutineName='UKCA_FIXEDS'
+
+! error handling
+CHARACTER(LEN=errormessagelength) :: cmessage
+INTEGER :: icode
+CHARACTER(32) :: valstr
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
@@ -279,6 +299,11 @@ END DO                !jmod=1, nmodes
 !za(:,:,:)=0.1148E-08
 !zb(:,:,:)=0.7247
 
+!--- Using Kappa values for hygroscopicity
+IF (nkappa) THEN
+  zb(:,:) = kappalev(:,:)  !Assign Kappa value for each mode if true
+END IF
+
 !--- 3) Calculate activation:
 
 DO jmod=1, nmodes
@@ -292,9 +317,16 @@ DO jmod=1, nmodes
             za(jl,jmod)   >zeps  .AND.                                         &
             zb(jl,jmod)   >zeps ) THEN
           !---3.1) Calculate the critical radius (12):
-          zrc(jl,jmod) = (za(jl,jmod)/3.0)*                                    &
+          IF (nkappa) THEN
+            ! Calculate Rcrit Kappa-Kohler theory (Petters and Kreidenweis, 2007)
+            zrc(jl,jmod) = (4*(za(jl,jmod))**3/                                &
+              (27*LOG(psfix(jsfix)+1)**2*zb(jl,jmod)))**(1.0/3.0)
+          ELSE
+            ! Calculate Rcrit based on standard Kohler theory (12) (Abbdul-Razzak and Ghan, 2000)
+            zrc(jl,jmod) = (za(jl,jmod)/3.0)*                                  &
                          ((4.0/zb(jl,jmod))**(1.0/3.0)/                        &
                          (psfix(jsfix)**(2.0/3.0)))
+          END IF
           !--- 3.2) Calculate the total number of CCN larger than each
           !         of the mode critical radii for each value of fixed-S
           zerf_ratio = LOG(zrc(jl,jmod)/prdry(jl,jmod))/                       &

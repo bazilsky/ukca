@@ -54,7 +54,10 @@ USE ukca_config_constants_mod, ONLY:                                           &
   rad_ait,                                                                     &
   rad_acc,                                                                     &
   chi,                                                                         &
-  sigma
+  sigma,                                                                       &
+  pi,                                                                          &
+  rmol,                                                                        &
+  zerodegc
 
 IMPLICIT NONE
 
@@ -136,6 +139,10 @@ INTEGER, PARAMETER :: mype = 0  ! Serial case
 
 INTEGER, PARAMETER :: i_gc_activation_arg = 0              ! Dummy value
 INTEGER, PARAMETER :: i_glomap_clim_activation_scheme = 0  ! Dummy value
+INTEGER, PARAMETER :: i_gc_activation_BN2010 = 0           ! Dummy value
+INTEGER, PARAMETER :: i_gc_activation_MN2014 = 0           ! Dummy value
+INTEGER, PARAMETER :: i_gc_activation_parsec = 0           ! Dummy value
+INTEGER, PARAMETER :: i_gc_activation_ghosh = 0            ! Dummy value
 INTEGER, PARAMETER :: i_glomap_clim_setup = 0              ! Dummy value
 
 LOGICAL, PARAMETER :: l_glomap_clim_radaer = .FALSE.
@@ -179,8 +186,10 @@ INTEGER :: modl_b(1) = [0]  ! Dummy value
 INTEGER            :: nukca_d1items = 0
 INTEGER, PARAMETER :: istrat_first = 0              ! Dummy value
 INTEGER, PARAMETER :: imode_first = 0               ! Dummy value
+! INTEGER, PARAMETER :: imodeCCN_first = 0        ! Dummy value
 INTEGER, PARAMETER :: ukca_diag_sect = 0            ! Dummy value
 INTEGER, PARAMETER :: item1_mode_diags = 0          ! Dummy value
+INTEGER, PARAMETER :: item1_mode_CCN = 0        ! Dummy value
 INTEGER, PARAMETER :: item1_nitrate_diags = 0       ! Dummy value
 INTEGER, PARAMETER :: item1_nitrate_noems = 0       ! Dummy value
 INTEGER, PARAMETER :: itemN_nitrate_diags = 0       ! Dummy value
@@ -190,6 +199,7 @@ INTEGER, PARAMETER :: item1_microplastic_diags = 0  ! Dummy value
 INTEGER, PARAMETER :: itemN_microplastic_diags = 0  ! Dummy value
 INTEGER            :: n_strat_fluxdiags = 0
 INTEGER            :: n_mode_diags = 0
+INTEGER            :: n_mode_CCN = 0
 INTEGER, PARAMETER :: len_stlist = 0                ! Dummy value
 INTEGER, PARAMETER :: num_stash_levels = 0          ! Dummy value
 INTEGER, PARAMETER :: num_stash_pseudo = 0          ! Dummy value

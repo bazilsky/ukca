@@ -63,6 +63,10 @@ USE ukca_config_constants_mod, ONLY: boltzmann, avogadro, rho_so4
 
 USE ukca_config_specification_mod, ONLY: ukca_config, glomap_config,           &
                                          i_ukca_activation_arg,                &
+                                         i_ukca_activation_BN2010,             &
+                                         i_ukca_activation_MN2014,             &
+                                         i_ukca_activation_parsec,             &
+                                         i_ukca_activation_ghosh,              &
                                          l_ukca_config_available,              &
                                          i_age_reset_by_height,                &
                                          int_method_nr, int_method_be_explicit,&
@@ -140,8 +144,10 @@ USE ukca_um_legacy_mod, ONLY:                                                  &
     stlist, num_stash_levels, stash_levels, si, sf, si_last,                   &
     l_ukca_stratflux, n_strat_fluxdiags,                                       &
     l_ukca_mode_diags, n_mode_diags,                                           &
+    n_mode_CCN,                                                                &
     UkcaD1Codes, istrat_first,                                                 &
     imode_first, item1_mode_diags,                                             &
+    item1_mode_CCN,                                                            &
     UKCA_diag_sect,                                                            &
     item1_nitrate_diags, item1_nitrate_noems, itemN_nitrate_diags,             &
     item1_dust3mode_diags, itemN_dust3mode_diags,                              &
@@ -158,7 +164,9 @@ USE ukca_um_legacy_mod, ONLY:                                                  &
     L_ukca_stratflux, n_strat_fluxdiags,                                       &
     l_ukca_mode_diags, n_mode_diags,                                           &
     UkcaD1Codes, istrat_first,                                                 &
+    n_mode_CCN,                                                                &
     imode_first, item1_mode_diags,                                             &
+    item1_mode_CCN,                                                            &
     UKCA_diag_sect,                                                            &
     item1_nitrate_diags, item1_nitrate_noems, itemN_nitrate_diags,             &
     item1_dust3mode_diags, itemN_dust3mode_diags,                              &
@@ -189,6 +197,7 @@ USE ukca_config_defs_mod,   ONLY:                                              &
     n_chem_tracers,         n_aero_tracers,         em_chem_spec,              &
     n_boundary_vals,        lbc_mmr,                n_mode_tracers,            &
     lbc_spec,               n_use_tracers,          nmax_mode_diags,           &
+    nmax_mode_CCN,                                                             &
     nmax_strat_fluxdiags
 
 USE ukca_transform_halogen_mod,                                                &
@@ -329,6 +338,7 @@ INTEGER, SAVE :: uph2so4inaer   ! update H2SO4 tracer in MODE (=1)
                                 ! or UKCA (=0) depending on chemistry
 INTEGER, SAVE :: k_be_top       ! top level for offline oxidants (BE)
 INTEGER    :: nmax_diags_inc_nitr ! number of nitrate diagnostics
+INTEGER    :: nmax_diags_inc_CCN ! number of diags including ccn diags
 INTEGER    :: n_nitrate_diags   ! number of nitrate diagnostics
 INTEGER    :: n_sup_dust_diags  ! Number of diagnostics for dust 3rd mode
 INTEGER    :: item1_nitrate     ! Actual first nitrate diagnostic
@@ -379,6 +389,7 @@ REAL, ALLOCATABLE   :: cos_zenith_angle(:,:)
 REAL, ALLOCATABLE, SAVE   :: int_zenith_angle(:,:) ! integral over sza
 REAL, ALLOCATABLE :: trmol_post_atmstep(:,:,:,:)
 REAL, ALLOCATABLE :: mode_diags(:,:,:,:)
+REAL, ALLOCATABLE :: mode_diags_CCN(:,:,:,:)
 REAL, ALLOCATABLE :: strat_fluxdiags(:,:,:,:)
 REAL, ALLOCATABLE :: totnodens(:,:,:)  ! density in molecs/m^3
 REAL, ALLOCATABLE :: water_vapour_mr_sat(:,:,:)
@@ -759,6 +770,7 @@ IF (.NOT. ukca_config%l_enable_diag_um) THEN
   l_ukca_pm_diags = .FALSE.
   n_strat_fluxdiags = 0
   n_mode_diags = 0
+  n_mode_CCN = 0
   ! Allocate zero size STASH workspace for use in argument lists
   IF (.NOT. ALLOCATED(stashwork34)) ALLOCATE(stashwork34(0))
   IF (.NOT. ALLOCATED(stashwork38)) ALLOCATE(stashwork38(0))
@@ -1010,6 +1022,14 @@ IF (ukca_config%l_ukca_chem .OR. ukca_config%l_ukca_mode) THEN
     ALLOCATE(mode_diags(row_length,rows,model_levels,                          &
              n_mode_diags))
     mode_diags=0.0
+  END IF
+
+  ! Required in call to UKCA_MODE, but may be unallocated
+  IF (.NOT. ALLOCATED(mode_diags_CCN)) THEN
+    IF (.NOT. ukca_config%L_ukca_mode) n_mode_CCN=1
+      ALLOCATE(mode_diags_CCN(row_length,rows,model_levels,               &
+              n_mode_CCN))
+    mode_diags_CCN=0.0
   END IF
 
   ! Required in call to UKCA_EMISS_CTL, but may be unallocated
@@ -1555,7 +1575,11 @@ IF (ukca_config%l_ukca_chem .OR. ukca_config%l_ukca_mode) THEN
     END IF
 
     l_using_svp = do_aerosol .AND.                                             &
-      (glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg)
+      ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg) .OR.  &
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh))
 
     ! Allocate space for the required fields
     IF (l_using_rh) THEN
@@ -2665,6 +2689,7 @@ IF (do_aerosol) THEN
        delso2_wet_o3,                                                          &
        delh2so4_chem,                                                          &
        mode_diags,                                                             &
+       mode_diags_CCN,                                                         &
        cloud_frac(:,:,1:model_levels),                                         &
        cloud_liq_frac,                                                         &
        qcl,                                                                    &
@@ -2687,7 +2712,11 @@ IF (do_aerosol) THEN
 #endif
 
   ! Call activation scheme if switched on
-  IF ( glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg ) THEN
+  IF ((glomap_config%i_ukca_activation_scheme == i_ukca_activation_arg ) .OR.  &
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_BN2010).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_MN2014).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_parsec).OR.&
+       (glomap_config%i_ukca_activation_scheme == i_ukca_activation_ghosh))THEN
 
     IF (.NOT. ALLOCATED(qsvp)) ALLOCATE(qsvp(row_length, rows, model_levels))
 
@@ -2698,6 +2727,7 @@ IF (do_aerosol) THEN
         theta_field_size,                                                      &
         n_mode_tracers,                                                        &
         n_mode_diags,                                                          &
+        n_mode_CCN,                                                            &
         glomap_config%i_ukca_nwbins,                                           &
         p_theta_levels,                                                        &
         t_theta_levels,                                                        &
@@ -2714,6 +2744,7 @@ IF (do_aerosol) THEN
                     n_chem_tracers+n_aero_tracers+1:                           &
                     n_chem_tracers+n_aero_tracers+n_mode_tracers),             &
         mode_diags,                                                            &
+        mode_diags_CCN,                                                        &
         glomap_variables                                                       &
         )
 
@@ -2726,7 +2757,7 @@ IF (do_aerosol) THEN
       all_ntp(i)%data_3d(:,:,:)=n_activ_sum(:,:,:)
     END IF
 
-  END IF   ! ( i_ukca_activation_scheme == i_ukca_activation_arg )
+  END IF ! ( i_ukca_activation_scheme == i_ukca_activation_arg or other scheme)
 
 END IF   ! ukca_config%l_ukca_mode
 
@@ -2785,6 +2816,25 @@ IF (ukca_config%l_enable_diag_um .AND. ukca_config%l_ukca_mode) THEN
     END IF
   END DO       ! 1,nmax_mode_diags
 
+  ! MORE diagnostics (3-D CCN)
+  icnt = 0
+  DO l=1, nmax_mode_CCN
+    ! IF (UkcaD1codes(imodeCCN_first+l-1)%item /= imdi) THEN
+    IF (UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item /= imdi) THEN
+      icnt = icnt+1
+      item = UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item
+      section = stashcode_glomap_sec
+      IF (sf(item,section)) THEN
+        CALL copydiag_3d (stashwork38(si(item,section,im_index):   &
+          si_last(item,section,im_index)),                         &
+          mode_diags_CCN(:,:,:,icnt),                              &
+          row_length,rows,model_levels,                            &
+          stlist(:,stindex(1,item,section,im_index)),len_stlist,   &
+          stash_levels,num_stash_levels+1)
+      END IF
+    END IF
+  END DO
+
   IF (glomap_config%l_no3_prod_in_aero_step) THEN
     item1_nitrate = item1_nitrate_diags
   ELSE
@@ -2793,10 +2843,13 @@ IF (ukca_config%l_enable_diag_um .AND. ukca_config%l_ukca_mode) THEN
 
   n_nitrate_diags = itemN_nitrate_diags -  item1_nitrate_diags + 1
 
+  nmax_diags_inc_CCN = nmax_mode_diags + nmax_mode_CCN
   DO l=1,n_nitrate_diags
-    IF (UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item /= imdi) THEN
+    ! IF (UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item /= imdi) THEN
+    IF (UkcaD1codes(imode_first+nmax_diags_inc_CCN+l-1)%item /= imdi) THEN
       icnt = icnt + 1
-      item = UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item
+      ! item = UkcaD1codes(imode_first+nmax_mode_diags+l-1)%item
+      item = UkcaD1codes(imode_first+nmax_diags_inc_CCN+l-1)%item
       section = stashcode_glomap_sec
       IF (sf(item,section) .AND. item >= item1_nitrate  .AND.                  &
           item <= item1_nitrate_diags+67) THEN
@@ -2810,7 +2863,8 @@ IF (ukca_config%l_enable_diag_um .AND. ukca_config%l_ukca_mode) THEN
     END IF
   END DO       ! 1,n_nitrate_diags
 
-  nmax_diags_inc_nitr = nmax_mode_diags + n_nitrate_diags
+  ! nmax_diags_inc_nitr = nmax_mode_diags + n_nitrate_diags
+  nmax_diags_inc_nitr = nmax_mode_diags + nmax_mode_CCN + n_nitrate_diags
   n_sup_dust_diags = itemN_dust3mode_diags - item1_dust3mode_diags + 1
 
   ! avoiding CMIP6 diagnostics

@@ -45,8 +45,12 @@ SUBROUTINE ukca_abdulrazzak_ghan(kbdim,   klev,                                &
                                  nwbins,  pwarr,                               &
                                  pwpdf,   pwbin,                               &
                                  l_fix_ukca_hygroscopicities_local,            &
+                                 pcldflag,                                     &
                                  psmax,   pwchar,                              &
-                                 pcdncactm, pcdncact )
+                                 pcdncactm, pcdncact,                          &
+                                 kappam,                                       &
+                                 pa, pb,                                       &
+                                 nkappa, scritm, pnactw, psmaxw )
 
 
 ! *aero_activ* calculates the number of activated aerosol
@@ -57,6 +61,11 @@ SUBROUTINE ukca_abdulrazzak_ghan(kbdim,   klev,                                &
 ! -------
 ! Philip Stier, MPI-MET                  2002/2003
 ! Rosalind West, AOPP, Oxford            2008
+! Daniel Partridge, AOPP, Oxford         2013/2014
+! Daniel Partridge, E. Tovazzi, UoE      2020/21  
+! Merged Kappa/Kohler, coupling inputs to Nenes schemes, SSmax diagnostic correction
+! P. Bowen, D. Partridge, J. Knight, UoE 2023-2025
+! Linked to wrapper modules for calling different activation schemes, optimised via cloud flag
 !
 ! Method:
 ! -------
@@ -77,6 +86,8 @@ SUBROUTINE ukca_abdulrazzak_ghan(kbdim,   klev,                                &
 ! Abdul-Razzak and Ghan, JGR, 105, D5, 6837-6844, 2000.
 ! Pruppbacher and Klett, Kluewer Ac. Pub., 1997.
 ! West et al., ACP, 14, 2014. doi:10.5194/acp-14-6369-2014
+! Barahona et al., ACP, 10, 2467-2473, 2010
+! Petters and Kreidenweis, 2007, ACP, 7, 1961-1971, 2007.
 
 USE ukca_mode_setup,       ONLY: nmodes, glomap_variables_type
 
@@ -104,6 +115,9 @@ USE errormessagelength_mod, ONLY: errormessagelength
 USE yomhook,               ONLY: lhook, dr_hook
 USE parkind1,              ONLY: jprb, jpim
 
+! Added for the kappa caculations
+USE ukca_kappa_mod,        ONLY: kappa
+
 IMPLICIT NONE
 
 !--- Arguments:
@@ -112,6 +126,7 @@ INTEGER, INTENT(IN) :: kbdim                    !
 INTEGER, INTENT(IN) :: klev                     !
 TYPE(glomap_variables_type), TARGET, INTENT(IN) :: glomap_variables_local
 INTEGER, INTENT(IN) :: nwbins                   !
+LOGICAL, INTENT(IN) :: nkappa                 ! Switch for turning on kappa-kohler
 
 REAL, INTENT(IN)  :: ptm1(kbdim,klev)         ! temperature
 REAL, INTENT(IN)  :: papm1(kbdim,klev)        ! pressure
@@ -131,6 +146,9 @@ REAL,INTENT(IN)     :: pwbin(kbdim,klev,nwbins)  ! w bin width [m s-1]
 ! local copy of temp logical from glomap_config for hygroscopicity fix
 LOGICAL,INTENT(IN) :: l_fix_ukca_hygroscopicities_local
 
+INTEGER, INTENT(IN) :: pcldflag(kbdim,klev)  ! cloud flag=1 if cloud in grid 
+! box, else 0
+
 ! max supersaturation [fraction]
 REAL, INTENT(OUT)   :: psmax(kbdim,klev)
 
@@ -142,6 +160,27 @@ REAL, INTENT(OUT)   :: pcdncactm(kbdim,klev,nmodes)
 
 ! expected number of activated particles over all modes
 REAL, INTENT(OUT)   :: pcdncact(kbdim,klev)
+
+! Critical supersaturations
+REAL, INTENT(OUT)   :: scritm(kbdim,klev,nmodes)
+
+! Kappa values for all modes
+REAL, INTENT(OUT)   :: kappam(kbdim,klev,nmodes)
+
+! Kohler A diagnostic
+REAL, INTENT(OUT)   :: pa(kbdim,klev,nmodes)
+
+! Kohler B diagnostics for all modes
+REAL, INTENT(OUT)   :: pb(kbdim,klev,nmodes)
+
+! Jamie - additional diags
+! nact from each updraft bin
+REAL, INTENT(OUT) :: pnactw(kbdim,klev,nwbins)
+
+! smax from each updraft bin
+REAL, INTENT(OUT) :: psmaxw(kbdim,klev,nwbins)
+
+
 
 !--- Local variables:
 
@@ -159,6 +198,7 @@ INTEGER, POINTER :: modesol(:)
 INTEGER, POINTER :: topmode
 
 REAL :: zsigmaln(nmodes)   ! ln(geometric std dev)
+REAL :: zsigma(nmodes)     ! geometric std dev
 
 INTEGER :: jmod            ! loop counters
 INTEGER :: jcp
@@ -178,6 +218,7 @@ REAL :: zsum
 REAL :: zgrowth
 REAL :: zdif
 REAL :: zk
+REAL :: zxv
 REAL :: zka
 REAL :: zerf_ratio
 REAL :: zwpwdw                      !
@@ -194,6 +235,7 @@ REAL :: zrc                         ! critical radius of a dry aerosol particle
 REAL :: zmasssum(kbdim,klev,nmodes) !
 REAL :: za(kbdim,klev,nmodes)       ! curvature parameter A of the Koehler eqn
 REAL :: zb(kbdim,klev,nmodes)       ! hygroscopicity parameter B of Koehler eqn
+REAL :: hygros(kbdim,klev,nmodes)   ! dummy variable for hygroscopicity
 REAL :: zsm(kbdim,klev,nmodes)      ! critical supersaturation for activating
 !                                   ! particles with the mode No. median radius
 
@@ -213,7 +255,18 @@ REAL :: zndbot(kbdim,klev,nwbins)   ! bottom line integral for calc pcdncact
 INTEGER :: zclsloc
 REAL :: zcls
 
+REAL :: par1, par2, akoh
+
 REAL, PARAMETER :: p0=101325.0     ! in Pa
+
+! These parameters must match with those in ukca_nenes_mod: ukca_nenes
+! Looks like these are only used when kappa switch is on - 
+! for safety I have changed them (rgas only required) to match UKCA values
+REAL, PARAMETER :: surt = 7.5e-02      ! Surface Tension for water (J m-2)
+!REAL, PARAMETER :: rgas = 8.314409     ! Universal gas constant
+REAL, PARAMETER :: rgas = 8.314     ! Universal gas constant
+REAL, PARAMETER :: denw = 1.0e3        ! Water density
+REAL, PARAMETER :: amw  = 18.0154e-3   ! Water molecular weight
 
 REAL :: cthomi
 REAL :: lc_sq
@@ -226,6 +279,9 @@ CHARACTER(LEN=errormessagelength) :: cmessage ! error message
 INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
 INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
 REAL(KIND=jprb)               :: zhook_handle
+
+! local variables for kappa-kohler theory
+REAL :: zkappa(kbdim,klev,nmodes)               ! hygroscopicity factor
 
 CHARACTER(LEN=*), PARAMETER :: RoutineName='UKCA_ABDULRAZZAK_GHAN'
 
@@ -266,13 +322,32 @@ pcdncact(:,:)   = 0.0
 pcdncactm(:,:,:)= 0.0
 zcdnc(:,:,:)    = 0.0
 zcdncm          = 0.0
+zkappa(:,:,:)      = 0.0
+pa(:,:,:)          = 0.0
+pb(:,:,:)          = 0.0
+zsm(:,:,:)         = 0.0
+hygros(:,:,:)      = 0.0
+scritm(:,:,:)      = 0.0
+kappam(:,:,:)      = 0.0
+psmax(:,:)         = 0.0
+psmax2(:,:)        = 0.0
+zsm(:,:,:)         = 0.0
+zsmax(:,:)         = 0.0
+
+! Jamie - additional diags
+pnactw(:,:,:) = 0.0
+psmaxw(:,:,:) = 0.0
 
 zeps=EPSILON(1.0)
 
 !--- calculate ln(sigmag)
 DO jmod=1, topmode
   zsigmaln(jmod) = LOG(sigmag(jmod))
+  zsigma(jmod) = sigmag(jmod)
 END DO
+
+!--- Calculate Kappa coeffs (Petters and Kreidenweiss, 2007)
+CALL kappa(kbdim,klev,pxtm1,glomap_variables_local,zkappa)
 
 !--- 1) Calculate properties for each aerosol mode:
 
@@ -372,6 +447,9 @@ DO jmod=1, topmode
           zb(jl,jk,jmod)=(mmw*zsumtop(jl,jk))/                                 &
                          (rho_water*zsumbot(jl,jk))
 
+          !--- Kappa value for Kappa-Kohler, Petters and Kreidenweis 2007 (Eq. 7):
+          kappam(jl,jk,jmod) = zkappa(jl,jk,jmod)
+
           !--- 1.1.2) Calculate the curvature parameter A:
 
           za(jl,jk,jmod)=(2.0*zsten*mmw)/                                      &
@@ -383,26 +461,48 @@ DO jmod=1, topmode
   END IF                  !mode
 END DO                    !jmod=1, topmode
 
+! Assign Kohler a/b terms to variable for output as diagnostics
+pa(:,:,:)=za(:,:,:)
+pb(:,:,:)=zb(:,:,:)
+
+! Switch to select whether use Standard Kohler or Kappa-Kohler hygroscopicity term
+! in calculation of critical supersaturation (zsm)
+IF (nkappa) THEN
+  ! Assign kappa value to hygroscopicity variable
+  hygros(:,:,:)=kappam(:,:,:)
+ELSE
+  ! Assign Kohler B term to hygroscopicity variable
+  hygros(:,:,:)=zb(:,:,:)
+END IF
+
 !2) Calculate maximum supersaturation at each increment of vertical velocity pdf
 
 !$OMP PARALLEL DEFAULT(NONE)                                                   &
 !$OMP PRIVATE(jk, jl, jmod, jw, psmax2,                                        &
 !$OMP         zalpha, zcdncm, zdif, zerf_ratio, zeta,                          &
-!$OMP         zf, zg, zgamma, zgrowth, zk, zka, zpwdw,                         &
-!$OMP         zrc, zsm, zsmax, zsum, zw, zwpwdw, zxi)                          &
-!$OMP SHARED(cp, cthomi, gg, kbdim, klev, lc,lc_sq, mode, nwbins, topmode,     &
-!$OMP        modesol, papm1, pesw, pn, pqm1, prdry, Printstatus,               &
+!$OMP         zf, zg, zgamma, zgrowth, zk, zka, zpwdw, zxv,                    &
+!$OMP         zrc, zsm, zsmax, zsum, zw, zwpwdw, zxi, par1, par2, akoh)        &
+!$OMP SHARED(cp, cthomi, gg, kbdim, klev, lc,lc_sq, mode, nmodes, nwbins,      &
+!$OMP        topmode,                                                          &
+!$OMP        modesol, papm1, pesw, pn, pcldflag, pqm1, prdry, Printstatus,     &
 !$OMP        psmax, ptm1, pwarr, pwbin, pwpdf, rho_water, rmol,                &
 !$OMP        za, zb, zcdnc, zeps,                                              &
 !$OMP        zndbot, zndbotm, zndtop, zndtopm,                                 &
-!$OMP        zsigmaln, l_fix_ukca_hygroscopicities_local)
+!$OMP        zsigmaln, l_fix_ukca_hygroscopicities_local,                      &
+!$OMP        nkappa, sigmag,                                                   &
+!$OMP        hygros, scritm, zsigma, pnactw, psmaxw)
 
 !$OMP DO SCHEDULE(DYNAMIC)
 DO jw=1, nwbins
+  
+  psmax2(:,:) = 0.0 ! initialise max supersat to zero at each loop over updraft jw
+
+  ! Abbdul-Razzak and Ghan (2000)
 
   !    --- 2.2) Abbdul-Razzak and Ghan (2000):
   !         (Equations numbers from this paper unless otherwise quoted)
 
+  ! Initialise critical supersaturation to zero
   zsm(:,:,:)      = 0.0
 
   DO jk=1, klev
@@ -412,7 +512,9 @@ DO jw=1, nwbins
 
        !--- Water vapour pressure:
 
-      IF ( (zw > zeps) .AND. (pqm1(jl,jk) > zeps) .AND.                        &
+      IF ( (zw > zeps)          .AND.                        &
+           pcldflag(jl,jk)==1   .AND.                        & !NOTE: only scheme if we have a cloudy level
+           (pqm1(jl,jk) > zeps) .AND.                        &
            (ptm1(jl,jk) > cthomi) ) THEN
 
          !--- Abdul-Razzak et al. (1998) (Eq. 11):
@@ -456,7 +558,8 @@ DO jw=1, nwbins
             IF (pn(jl,jk,jmod)   >zeps     .AND.                               &
                  prdry(jl,jk,jmod)>1.0e-9   .AND.                              &
                  za(jl,jk,jmod)   >zeps    .AND.                               &
-                 zb(jl,jk,jmod)   >zeps        ) THEN
+                 hygros(jl,jk,jmod)   >zeps        ) THEN
+              ! hygros was: zb(jl,jk,jmod)   >zeps        ) THEN
 
                ! (7):
               zf=0.5*EXP(2.5*zsigmaln(jmod)**2)
@@ -472,10 +575,25 @@ DO jw=1, nwbins
               zeta=((zalpha*zw/zgrowth)**1.5) /                                &
                    (2.0*pi*rho_water*zgamma*pn(jl,jk,jmod))
 
-              ! (9):
-              zsm(jl,jk,jmod)=2.0/SQRT(zb(jl,jk,jmod)) *                       &
-                   (za(jl,jk,jmod)/                                            &
-                   (3.0*prdry(jl,jk,jmod)))**1.5
+              ! Calculate critical supersaturation according to the
+              ! logical nkappa (standard Kohler theory or Kappa-Kohler theory)
+              IF (nkappa) THEN
+                ! *** Calculate critical properties
+                akoh = 4.0*amw*surt/rgas/ptm1(jl,jk)/denw
+                ! Curvature param (diameter convention)
+                ! (want to use za/zb
+                par1 = 4.0/27.0/hygros(jl,jk,jmod)/(2.0*prdry(jl,jk,jmod))**3 !VAK KK
+                par2 = SQRT(par1*akoh**3) !Using za (radius convention), gives same result as:
+                !PAR2 = SQRT(PAR1*(2*za)**3)
+                ! Calculate Scrit based on Petters and Kreidenweis, 2007 eq(10)
+                zsm(jl,jk,jmod) = EXP(par2) - 1.0
+                !Sc of Dp (obtained following the diameter convention)
+                ELSE
+                  ! (9):
+                  zsm(jl,jk,jmod)=2.0/SQRT(zb(jl,jk,jmod)) *                       &
+                       (za(jl,jk,jmod)/                                            &
+                       (3.0*prdry(jl,jk,jmod)))**1.5
+                END IF
 
               ! (6):
               zsum=zsum + (1.0/zsm(jl,jk,jmod)**2 *                            &
@@ -495,9 +613,17 @@ DO jw=1, nwbins
       ELSE
         zsmax(jl,jk)=0.0
       END IF
+      !Assigning zsmax to new variable to save out as diagnostic
       psmax2(jl,jk)=zsmax(jl,jk)
+
+      ! Fill updraft bin-dependent Smax diagnostic
+      psmaxw(jl,jk,jw) = zsmax(jl,jk)
+
     END DO ! jl
   END DO ! jk
+
+  ! Convert critical supersaturation to % and assign to variable to output as diagnostic
+  scritm(:,:,:)=100.0*(zsm(:,:,:))
 
   !--- 3) Calculate activation:
 
@@ -536,6 +662,7 @@ DO jw=1, nwbins
                pn(jl,jk,jmod)        >zeps  .AND.                              &
                prdry(jl,jk,jmod)     >1.0e-9  ) THEN
 
+            ! Abdul-Razzak et al.
             zrc = prdry(jl,jk,jmod)*(zsm(jl,jk,jmod)/                          &
                                      psmax2(jl,jk))**(2.0/3.0)
                  !--- 3.2) Calculate the total number of activated droplets
@@ -561,6 +688,9 @@ DO jw=1, nwbins
         END IF !mode
       END DO ! jmod
 
+      ! Jamie - Fill new diag
+      pnactw(jl,jk,jw) = zcdnc(jl,jk,jw)
+
        !! Calculate the expected value of CDNC
        !! over the pdf of w
        !!pcdncact(jl,jk)=pcdncact(jl,jk) + &
@@ -570,13 +700,15 @@ DO jw=1, nwbins
        ! over the pdf of w, weighted by w:
       zndtop(jl,jk,jw) = zcdnc(jl,jk,jw)*zpwdw
       zndbot(jl,jk,jw) = zpwdw
+      !output the pdf weighted mean of the max supersaturation
+      psmax(jl,jk) = psmax(jl,jk)+psmax2(jl,jk)*pwpdf(jl,jk,jw)*(1.0/SUM(pwpdf(jl,jk,:))) !TODO: uncomment later, commented out for testing against control
     END DO ! jl
   END DO ! jk
-
+  !NOTE: test to see if the psmax insert on line 789 changes results against control.
   ! The INTENT(OUT) array psmax needs to be from last jw
-  IF (jw == nwbins) THEN
-    psmax(:,:) = psmax2(:,:)
-  END IF
+  !IF (jw == nwbins) THEN
+  !  psmax(:,:) = psmax2(:,:)
+  !END IF
 
 END DO !jw
 !$OMP END DO
